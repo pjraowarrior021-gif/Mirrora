@@ -1,0 +1,16 @@
+[package]
+name = "mirrora-adb"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "ADB, scrcpy, and local tool adapters for MIRRORA"
+
+[dependencies]
+mirrora-core = { path = "../mirrora-core" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true }

@@ -1,0 +1,16 @@
+[package]
+name = "mirrora-automation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Workflow model, validation, templates and condition evaluation for MIRRORA Automation Studio"
+
+[dependencies]
+mirrora-core = { path = "../mirrora-core" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

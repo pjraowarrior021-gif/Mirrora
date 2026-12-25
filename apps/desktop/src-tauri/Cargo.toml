@@ -1,0 +1,47 @@
+[package]
+name = "mirrora-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "MIRRORA desktop application (Tauri 2 backend)"
+default-run = "mirrora-desktop"
+
+[lib]
+name = "mirrora_desktop_lib"
+# Desktop-only build: an rlib consumed by `main.rs`. (cdylib/staticlib are only needed for
+# Tauri mobile targets and cause GNU ld export-table overflow on Windows when linked as a DLL.)
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+mirrora-core = { path = "../../../crates/mirrora-core" }
+mirrora-adb = { path = "../../../crates/mirrora-adb" }
+mirrora-transfer = { path = "../../../crates/mirrora-transfer" }
+mirrora-net = { path = "../../../crates/mirrora-net" }
+mirrora-automation = { path = "../../../crates/mirrora-automation" }
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-clipboard-manager = "2"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+chrono.workspace = true
+uuid.workspace = true
+sha2.workspace = true
+hex.workspace = true
+base64.workspace = true
+rand.workspace = true
+tracing.workspace = true
+parking_lot.workspace = true
+rusqlite = { version = "0.37", features = ["bundled"] }
+aes-gcm = "0.10"
+argon2 = "0.5"
+zeroize = { version = "1", features = ["derive"] }
+keyring = { version = "3.6", features = ["windows-native"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_ProcessStatus"] }

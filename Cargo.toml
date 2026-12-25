@@ -1,0 +1,38 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/mirrora-core",
+  "crates/mirrora-adb",
+  "crates/mirrora-transfer",
+  "crates/mirrora-net",
+  "crates/mirrora-automation",
+  "apps/desktop/src-tauri",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+authors = ["MIRRORA Contributors"]
+repository = "https://github.com/pjraowarrior021-gif/mirrora"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+sha2 = "0.10"
+hex = "0.4"
+base64 = "0.22"
+rand = "0.8"
+tracing = "0.1"
+parking_lot = "0.12"
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+opt-level = "s"
+panic = "abort"
+strip = true

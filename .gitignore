@@ -1,0 +1,40 @@
+# Dependencies & build output
+node_modules/
+dist/
+target/
+*.tsbuildinfo
+.vite/
+
+# Local runtime data
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.local
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Generated mobile/build artifacts (keep source)
+apps/android/.gradle/
+apps/android/build/
+apps/android/app/build/
+apps/android/local.properties
+apps/android-tv/.gradle/
+apps/android-tv/build/
+apps/android-tv/app/build/
+apps/android-tv/local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.msi
+*.exe
+!apps/desktop/src-tauri/icons/*.png
+!apps/desktop/src-tauri/icons/*.ico
+!apps/desktop/src-tauri/icons/*.icns
