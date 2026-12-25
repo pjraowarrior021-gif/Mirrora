@@ -1,102 +1,66 @@
-<p align="center">
-  <img src="docs/assets/mirrora-icon.png" alt="MIRRORA Icon" width="96" height="96" />
-</p>
+<div align="center">
 
-<h1 align="center">MIRRORA</h1>
+<img src="docs/assets/hero-banner.jpg" alt="MIRRORA: Local-First Device Ecosystem" width="100%" />
 
-<p align="center"><strong>Your Devices. One Connected Ecosystem.</strong></p>
+# MIRRORA
 
-<p align="center">
-  <a href="https://pjraowarrior021-gif.github.io/mirrora/"><strong>Download &amp; Installer Hub</strong></a> ·
-  <a href="https://github.com/pjraowarrior021-gif/mirrora/releases">Releases</a> ·
-  <a href="#security-model">Security Model</a>
-</p>
+**Your Devices. One Connected Ecosystem.** Local-first, TLS 1.3 secured desktop hub for mirroring, controlling, and transferring files across Android phones, tablets, TVs, and Windows PCs.
 
-<p align="center">
-  <img src="docs/assets/mirrora-banner.png" alt="MIRRORA Ecosystem Banner" width="100%" />
-</p>
+[![Tauri 2](https://img.shields.io/badge/Tauri-2.0-24C8D8?style=for-the-badge&logo=tauri&logoColor=white)](https://tauri.app/)
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
+[![Rust](https://img.shields.io/badge/Rust-Workspace-000000?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue?style=for-the-badge)](https://www.apache.org/licenses/LICENSE-2.0)
 
-MIRRORA is a local-first, security-focused desktop application for connecting, mirroring, controlling, and transferring files across Android phones, tablets, TVs, and Windows PCs. Built with Tauri 2, React, TypeScript, Tailwind CSS, and Rust.
+[Releases](https://github.com/pjraowarrior021-gif/mirrora/releases) · [Installer Site (`docs/site/`)](docs/site/) · [Workspaces](#workspaces) · [Security](#security) · [Development](#development)
 
-No cloud dependency is required for local connectivity.
+</div>
 
-## Core Workspaces
+---
 
-| Workspace | Capabilities |
-|---|---|
-| **Overview** | Ecosystem health, connected devices, quick actions, and live activity |
-| **Devices** | Device identities, trust states, telemetry, and per-device permissions |
-| **Connectivity** | USB/Wi-Fi ADB, MIRRORA Link (TLS 1.3 pairing), and connection capability matrix |
-| **Mirror Studio** | `scrcpy`-backed screen mirroring, profiles, screenshots, audio, and control options |
-| **Multi-Screen Studio** | Multi-device layouts and saved MIRRORA Spaces |
-| **TV Studio** | Android TV / Google TV remote controls and URL casting (capability-gated) |
-| **File Hub** | Two-way ADB file browser, SHA-256 verified transfer queue, and encrypted Vault |
-| **Universal Clipboard** | Opt-in text clipboard history and sharing over MIRRORA Link |
-| **Audio Studio** | Audio forwarding profile controls (Android 11+ via `scrcpy`) |
-| **Recording Studio** | Local MP4/MKV capture and recordings manager |
-| **Automation Studio** | Trigger-condition-action workflow builder, templates, JSON import/export, and run history |
-| **Developer Console** | Diagnostics, latency check, Logcat viewer, app manager, APK install, and approval queue |
-| **Security Center** | Emergency Privacy Lock (Argon2id PIN/passphrase), session kill-switch, revocation, and audit log |
-| **Settings** | Dark/light themes, low-resource mode, storage paths, and detected toolchain versions |
+## Workspaces
 
-## Security Model
+14 local-first studios inside one Tauri 2 desktop shell. No cloud account required.
 
-- **Zero-trust local-first design:** MIRRORA Link listens only after explicit opt-in and configures no UPnP forwarding.
-- **LAN-only network guards:** Both incoming MIRRORA Link connections and outgoing Wi-Fi ADB TCP connections enforce loopback, RFC1918 LAN, link-local, or `.local` addresses before handshake.
-- **End-to-end encryption:** MIRRORA Link uses TLS 1.3 only (0-RTT disabled) with mandatory mutual authentication and SHA-256 certificate pinning.
-- **Pairing protection:** Short-lived single-use pairing windows with constant-time code verification, 5-attempt lockout, and revoked-peer rejection before state mutation.
-- **Encrypted local storage:** MIRRORA Vault uses chunked AES-256-GCM with per-chunk nonces, header-bound AAD, full SHA-256 verification, and atomic writes.
-- **Privacy Lock:** Protected by Argon2id (4 to 64 character PIN or passphrase) with 5-attempt lockout; engaging lock terminates mirrors, pauses transfers, stops Link, and disables clipboard sync.
-- **Least-privilege desktop shell:** Strict Tauri CSP (`default-src 'self'; script-src 'self'`) and minimal window/dialog/clipboard capabilities.
+| Area | Included Workspaces |
+| :--- | :--- |
+| **Core & Devices** | **Overview** (health, live activity), **Devices** (identities, permissions), **Connectivity** (USB/Wi-Fi ADB, MIRRORA Link) |
+| **Mirroring & Media** | **Mirror Studio** (`scrcpy`), **Multi-Screen Studio**, **TV Studio** (Android/Google TV remote), **Audio Studio** (Android 11+), **Recording Studio** (MP4/MKV) |
+| **Data & Sharing** | **File Hub** (two-way ADB, SHA-256 queue, encrypted Vault), **Universal Clipboard** (opt-in over Link) |
+| **Power & Safety** | **Automation Studio** (trigger-condition-action JSON workflows), **Developer Console** (Logcat, APK install), **Security Center** (Privacy Lock, audit log), **Settings** |
+
+## Security
+
+- **LAN-only & opt-in:** MIRRORA Link binds only after explicit opt-in with no UPnP forwarding. Loopback, RFC1918, link-local, and `.local` guards run before handshake.
+- **TLS 1.3 mutual auth:** 0-RTT disabled, SHA-256 certificate pinning, single-use pairing codes with constant-time checks, and 5-attempt lockout.
+- **Encrypted Vault & Privacy Lock:** Chunked AES-256-GCM with per-chunk nonces and Argon2id lock (4 to 64 char PIN/passphrase) that kills mirrors, transfers, and clipboard sync.
+- **Strict shell CSP:** `default-src 'self'; script-src 'self'` with minimal Tauri capabilities.
 
 ## Architecture
 
 ```text
-MIRRORA/
-├── apps/
-│   └── desktop/
-│       ├── src/            # React 19 + TypeScript + Tailwind CSS frontend (14 pages)
-│       └── src-tauri/      # Tauri 2 Rust backend, SQLite, security & IPC surface
-├── crates/
-│   ├── mirrora-core/       # Shared domain models, permissions & capability matrix
-│   ├── mirrora-adb/        # ADB client, parsers, validators & scrcpy profile builder
-│   ├── mirrora-net/        # Ed25519 identity, TLS 1.3 pinning & LAN discovery
-│   ├── mirrora-transfer/   # Verified transfer engine & AES-256-GCM Vault
-│   └── mirrora-automation/ # Trigger-condition-action workflow engine
-└── docs/assets/            # App icon and hero banner
+apps/desktop/              React 19 + TypeScript + Tailwind UI (14 pages) & Tauri 2 shell
+crates/mirrora-core/       Shared models, permissions, and capability matrix
+crates/mirrora-adb/        ADB client, parsers, and scrcpy profile builder
+crates/mirrora-net/        Ed25519 identity, TLS 1.3 pinning, and LAN discovery
+crates/mirrora-transfer/   Verified transfer queue and AES-256-GCM Vault
+crates/mirrora-automation/ Trigger-condition-action workflow engine
+docs/site/                 Self-contained installer website (HTML/CSS/JS)
 ```
 
 ## Development
 
-### Prerequisites
-
-- Node.js 20+ and npm
-- Rust toolchain (`cargo`, `rustc`)
-- `adb` and `scrcpy` on `PATH` (for Android device features)
-
-### Frontend
+Requires **Node.js 20+**, **Rust**, and `adb` / `scrcpy` on `PATH` for Android features.
 
 ```bash
-cd apps/desktop
-npm install
-npm run typecheck
-npm run build
-```
+# Frontend
+cd apps/desktop && npm install && npm run typecheck && npm run build
 
-### Rust Tests
-
-```bash
+# Rust workspace tests
 cargo test --workspace --exclude mirrora-desktop
 ```
 
-> **Windows note:** If your workspace path contains spaces and you use the GNU `windres` toolchain, set a space-free target directory when building `mirrora-desktop`:
->
-> ```powershell
-> $env:CARGO_TARGET_DIR = "C:\mirrora-target"
-> cargo check -p mirrora-desktop
-> cargo test -p mirrora-desktop --lib
-> ```
+> **Windows note:** If your path has spaces and uses GNU `windres`, set `$env:CARGO_TARGET_DIR = "C:\mirrora-target"` before running `cargo check -p mirrora-desktop` or `cargo test -p mirrora-desktop --lib`.
 
-## License & Attribution
+## License
 
-Licensed under the [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) license. Screen mirroring builds on upstream [scrcpy](https://github.com/Genymobile/scrcpy) (Apache-2.0) and Android Debug Bridge (`adb`).
+[Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0). Built on upstream [scrcpy](https://github.com/Genymobile/scrcpy) and Android Debug Bridge (`adb`).
