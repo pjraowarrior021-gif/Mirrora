@@ -7,6 +7,12 @@
 <p align="center"><strong>Your Devices. One Connected Ecosystem.</strong></p>
 
 <p align="center">
+  <a href="https://pjraowarrior021-gif.github.io/mirrora/"><strong>Download &amp; Installer Hub</strong></a> ·
+  <a href="https://github.com/pjraowarrior021-gif/mirrora/releases">Releases</a> ·
+  <a href="#security-model">Security Model</a>
+</p>
+
+<p align="center">
   <img src="docs/assets/mirrora-banner.png" alt="MIRRORA Ecosystem Banner" width="100%" />
 </p>
 
