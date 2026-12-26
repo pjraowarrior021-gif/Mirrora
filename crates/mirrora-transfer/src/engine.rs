@@ -107,7 +107,6 @@ struct TransferControl {
     transferred: AtomicU64,
     total: AtomicU64,
     notify: Notify,
-    finished: AtomicBool,
 }
 
 impl TransferControl {
@@ -127,8 +126,6 @@ enum Finish {
     Completed { total: u64, local_sha256: Option<String>, remote_sha256: Option<String>, verified: Option<bool> },
     Paused { transferred: u64, total: u64 },
     Cancelled { transferred: u64, total: u64 },
-    /// Used when the destination already exists at start.
-    FailedEarly(TransferError),
 }
 
 #[derive(Clone)]
@@ -176,7 +173,6 @@ impl TransferEngine {
                 }
                 Ok(Finish::Paused { transferred, total }) => TransferEvent::Paused { id: id.clone(), transferred_bytes: transferred, total_bytes: total },
                 Ok(Finish::Cancelled { transferred, total }) => TransferEvent::Cancelled { id: id.clone(), transferred_bytes: transferred, total_bytes: total },
-                Ok(Finish::FailedEarly(e)) => TransferEvent::Failed { id: id.clone(), error: e.to_string(), transferred_bytes: 0, total_bytes: total },
                 Err(e) => TransferEvent::Failed { id: id.clone(), error: e.to_string(), transferred_bytes: transferred, total_bytes: total },
             };
             let _ = events.send(event);
@@ -578,6 +574,34 @@ pub fn numbered_remote_candidate(dir: &str, file_name: &str, index: u32) -> Stri
     }
 }
 
+/// Remove abandoned `.mirrora-part` temporary transfer files older than `max_age`.
+pub fn cleanup_stale_local_parts(dir: &Path, max_age: Duration) -> usize {
+    let Ok(entries) = std::fs::read_dir(dir) else { return 0 };
+    let now = std::time::SystemTime::now();
+    let mut removed = 0usize;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        if !name.ends_with(".mirrora-part") {
+            continue;
+        }
+        let Ok(meta) = entry.metadata() else { continue };
+        if !meta.is_file() {
+            continue;
+        }
+        let stale = meta
+            .modified()
+            .ok()
+            .and_then(|m| now.duration_since(m).ok())
+            .map(|age| age >= max_age)
+            .unwrap_or(false);
+        if stale && std::fs::remove_file(&path).is_ok() {
+            removed += 1;
+        }
+    }
+    removed
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -621,5 +645,20 @@ mod tests {
         std::fs::write(&p, b"abc").unwrap();
         assert_eq!(hash_file(&p).unwrap(), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
         let _ = std::fs::remove_file(p);
+    }
+
+    #[test]
+    fn cleanup_stale_local_parts_removes_only_matching_files() {
+        let dir = std::env::temp_dir().join(format!("mirrora-part-clean-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let stale = dir.join(".video.mp4.mirrora-part");
+        let keep = dir.join("video.mp4");
+        std::fs::write(&stale, b"partial").unwrap();
+        std::fs::write(&keep, b"real").unwrap();
+        let count = cleanup_stale_local_parts(&dir, Duration::from_secs(0));
+        assert_eq!(count, 1);
+        assert!(!stale.exists());
+        assert!(keep.exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

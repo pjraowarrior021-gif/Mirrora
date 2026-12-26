@@ -27,9 +27,11 @@ use std::path::{Path, PathBuf};
 use thiserror::Error;
 
 pub const MAGIC: &[u8; 8] = b"MRVLT01\0";
-pub const VERSION: u8 = 1;
+pub const VERSION_V1: u8 = 1;
+pub const VERSION: u8 = 2;
 pub const CHUNK_SIZE: usize = 4 * 1024 * 1024;
 pub const DEFAULT_EXTENSION: &str = "mrvlt";
+const NAME_CHUNK_INDEX: u32 = u32::MAX;
 
 #[derive(Debug, Error)]
 pub enum VaultError {
@@ -151,14 +153,18 @@ pub fn encrypt_file(src: &Path, dst: &Path, key: &[u8; 32]) -> Result<VaultMeta,
 
     let mut base_nonce = [0u8; 12];
     rand::rngs::OsRng.fill_bytes(&mut base_nonce);
-    let header = header_bytes(CHUNK_SIZE as u32, plaintext_len, &digest_bytes, &base_nonce, name_bytes)?;
+    // Version 2 leaves the cleartext header filename empty and encrypts it with AES-256-GCM.
+    let header = header_bytes(CHUNK_SIZE as u32, plaintext_len, &digest_bytes, &base_nonce, &[])?;
     let header_clone = header.clone();
 
     let cipher = Aes256Gcm::new_from_slice(key).map_err(|_| VaultError::InvalidKey)?;
+    let encrypted_name = encrypt_chunk(&cipher, &base_nonce, &header_clone, NAME_CHUNK_INDEX, name_bytes)?;
     let tmp = temp_sibling(dst);
     let result = (|| -> Result<(), VaultError> {
         let mut out = BufWriter::new(File::create(&tmp)?);
         out.write_all(&header)?;
+        out.write_all(&(encrypted_name.len() as u32).to_be_bytes())?;
+        out.write_all(&encrypted_name)?;
         let mut reader = BufReader::new(File::open(src)?);
         let mut chunk = vec![0u8; CHUNK_SIZE];
         let mut index: u32 = 0;
@@ -183,6 +189,7 @@ pub fn encrypt_file(src: &Path, dst: &Path, key: &[u8; 32]) -> Result<VaultMeta,
 }
 
 struct ParsedHeader {
+    version: u8,
     chunk_size: u32,
     plaintext_len: u64,
     digest: [u8; 32],
@@ -203,7 +210,7 @@ fn read_header<R: Read>(r: &mut R) -> Result<ParsedHeader, VaultError> {
     raw.extend_from_slice(&magic);
     let mut ver = [0u8; 1];
     read_exact_or_invalid(r, &mut ver)?;
-    if ver[0] != VERSION { return Err(VaultError::UnsupportedVersion); }
+    if ver[0] != VERSION_V1 && ver[0] != VERSION { return Err(VaultError::UnsupportedVersion); }
     raw.push(ver[0]);
     let mut chunk_size_b = [0u8; 4];
     read_exact_or_invalid(r, &mut chunk_size_b)?;
@@ -228,8 +235,12 @@ fn read_header<R: Read>(r: &mut R) -> Result<ParsedHeader, VaultError> {
     let mut name_b = vec![0u8; name_len];
     read_exact_or_invalid(r, &mut name_b)?;
     raw.extend_from_slice(&name_b);
-    let name = String::from_utf8(name_b).map_err(|_| VaultError::InvalidFormat)?;
-    Ok(ParsedHeader { chunk_size, plaintext_len, digest, base_nonce, name, raw })
+    let name = if ver[0] == VERSION && name_b.is_empty() {
+        "Encrypted filename".to_string()
+    } else {
+        String::from_utf8(name_b).map_err(|_| VaultError::InvalidFormat)?
+    };
+    Ok(ParsedHeader { version: ver[0], chunk_size, plaintext_len, digest, base_nonce, name, raw })
 }
 
 /// Read only the metadata header of a vault file.
@@ -249,8 +260,22 @@ pub fn decrypt_file(src: &Path, dst: &Path, key: &[u8; 32], overwrite: bool) -> 
     let header = read_header(&mut reader)?;
     let cipher = Aes256Gcm::new_from_slice(key).map_err(|_| VaultError::InvalidKey)?;
     let expected_chunks = chunk_count_for(header.plaintext_len);
-    let tmp = temp_sibling(dst);
     let header_raw = header.raw.clone();
+    let recovered_name = if header.version == VERSION {
+        let mut nlen_b = [0u8; 4];
+        read_exact_or_invalid(&mut reader, &mut nlen_b)?;
+        let nct_len = u32::from_be_bytes(nlen_b) as usize;
+        if nct_len < 16 || nct_len > 1024 + 16 {
+            return Err(VaultError::DecryptFailed);
+        }
+        let mut nct = vec![0u8; nct_len];
+        read_exact_or_invalid(&mut reader, &mut nct)?;
+        let name_plain = decrypt_chunk(&cipher, &header.base_nonce, &header_raw, NAME_CHUNK_INDEX, &nct)?;
+        String::from_utf8(name_plain).map_err(|_| VaultError::DecryptFailed)?
+    } else {
+        header.name.clone()
+    };
+    let tmp = temp_sibling(dst);
     let result = (|| -> Result<(), VaultError> {
         let mut out = BufWriter::new(File::create(&tmp)?);
         let mut digest = Sha256::new();
@@ -295,7 +320,7 @@ pub fn decrypt_file(src: &Path, dst: &Path, key: &[u8; 32], overwrite: bool) -> 
         fs::remove_file(dst)?;
     }
     fs::rename(&tmp, dst)?;
-    Ok(VaultMeta { original_name: header.name, plaintext_bytes: header.plaintext_len, sha256: hex::encode(header.digest), chunk_count: expected_chunks, chunk_size: header.chunk_size })
+    Ok(VaultMeta { original_name: recovered_name, plaintext_bytes: header.plaintext_len, sha256: hex::encode(header.digest), chunk_count: expected_chunks, chunk_size: header.chunk_size })
 }
 
 fn temp_sibling(dst: &Path) -> PathBuf {
@@ -388,14 +413,17 @@ mod tests {
     fn header_tampering_is_detected_by_aad() {
         let dir = tmp_dir("header");
         let key = generate_key();
-        let src = dir.join("a.bin");
+        let src = dir.join("secret-payroll.bin");
         fs::write(&src, vec![7u8; 4096]).unwrap();
         let enc = dir.join("a.mrvlt");
         encrypt_file(&src, &enc, &key).unwrap();
         let mut bytes = fs::read(&enc).unwrap();
-        // Flip one bit inside the original-name region (near the end of the header).
-        let name_start = 8 + 1 + 4 + 8 + 32 + 12 + 2;
-        bytes[name_start] ^= 0x20;
+        // v2 must not expose the original filename in plaintext anywhere inside the container.
+        let needle = b"secret-payroll.bin";
+        assert!(!bytes.windows(needle.len()).any(|w| w == needle), "v2 container must encrypt original filename");
+        // Flip one bit inside the plaintext_len field of the header.
+        let len_byte = 8 + 1 + 4 + 7;
+        bytes[len_byte] ^= 0x01;
         let modified = dir.join("mod.mrvlt");
         fs::write(&modified, &bytes).unwrap();
         assert!(decrypt_file(&modified, &dir.join("out.bin"), &key, false).is_err());

@@ -879,8 +879,8 @@ async fn handle_pair_request(
         return Err(reason);
     }
     match (&window.token, token.as_deref()) {
-        // Manual six-digit entry without a QR token is allowed: the six-digit code is itself the
-        // pairing secret and the window is single-use and short-lived.
+        // Manual six-digit entry without a QR token is allowed, but we require explicit host-side
+        // fingerprint confirmation below to block LAN MITM relay during the pairing window.
         (_, None) => {}
         (Some(expected), Some(provided)) => {
             if !constant_time_eq(expected.as_bytes(), provided.as_bytes()) {
@@ -895,6 +895,7 @@ async fn handle_pair_request(
             return Err(reason);
         }
     }
+    let is_manual_pairing = token.is_none();
     if peer_fp == identity.fingerprint {
         let reason = reject("Self-pairing is not allowed.".into());
         let _ = write_frame(stream, &LinkMessage::PairResponse { ok: false, error: Some("Self-pairing is not allowed.".into()), device_id: None, name: None, platform: None, fingerprint: None }).await;
@@ -923,6 +924,36 @@ async fn handle_pair_request(
         let reason = reject("Revoked device attempted to re-pair.".into());
         let _ = write_frame(stream, &LinkMessage::PairResponse { ok: false, error: Some("This device has been revoked on this computer.".into()), device_id: None, name: None, platform: None, fingerprint: None }).await;
         return Err(reason);
+    }
+
+    // Manual 6-digit pairing has no QR token or pinned server fingerprint, so require explicit
+    // host-side approval showing the peer's certificate fingerprint before pinning trust.
+    if is_manual_pairing {
+        let (tx, rx) = oneshot::channel();
+        let approval_id = new_id();
+        let info = ApprovalInfo {
+            id: approval_id.clone(),
+            device_id: format!("link:{peer_device_id}"),
+            device_name: format!("{claimed_name} (verify fingerprint)"),
+            fingerprint: format_fingerprint(peer_fp),
+            platform: claimed_platform.clone(),
+            requested_at: now,
+            expires_at: now + APPROVAL_TIMEOUT.as_millis() as i64,
+        };
+        state.link.pending_approvals.lock().insert(approval_id.clone(), PendingApproval { info: info.clone(), reply: tx });
+        let _ = app.emit("link-approval-request", &info);
+        emit_link_status(app, state);
+        let approved = match tokio::time::timeout(APPROVAL_TIMEOUT, rx).await {
+            Ok(Ok(v)) => v,
+            _ => false,
+        };
+        state.link.pending_approvals.lock().remove(&approval_id);
+        emit_link_status(app, state);
+        if !approved {
+            let reason = reject("Manual pairing fingerprint was not approved on this computer.".into());
+            let _ = write_frame(stream, &LinkMessage::PairResponse { ok: false, error: Some("Pairing fingerprint was not approved on this computer.".into()), device_id: None, name: None, platform: None, fingerprint: None }).await;
+            return Err(reason);
+        }
     }
     let rec = if let Some(rec) = existing {
         rec

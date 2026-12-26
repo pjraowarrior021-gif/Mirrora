@@ -292,7 +292,7 @@ pub fn export_audit(app: &AppHandle, state: &AppState, path: Option<String>) -> 
     let json = serde_json::to_string_pretty(&payload)?;
     let final_path = unique_destination(&target);
     std::fs::write(&final_path, json)?;
-    state.audit(app, "security", "info", "You", "Audit log exported", &format!("{} entries exported to {}.", entries.len(), final_path.display()));
+    state.audit(app, "security", "info", "You", "Audit log exported", &format!("{} entries exported as plaintext JSON to {}.", entries.len(), final_path.display()));
     Ok(final_path.to_string_lossy().to_string())
 }
 

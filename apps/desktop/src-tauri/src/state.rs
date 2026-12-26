@@ -18,6 +18,7 @@ use tauri::{AppHandle, Emitter, Manager};
 pub const KEYRING_SERVICE: &str = "app.mirrora.desktop";
 const KEYRING_IDENTITY_USER: &str = "link-identity";
 const KEYRING_VAULT_USER: &str = "vault-key";
+const KEYRING_CLIPBOARD_USER: &str = "clipboard-db-key";
 
 #[derive(Default, Clone)]
 pub struct PrivacyState {
@@ -41,6 +42,7 @@ pub struct AppState {
     pub identity: Option<DeviceIdentity>,
     pub identity_error: Option<String>,
     pub identity_created_at: i64,
+    pub clipboard_key: Option<[u8; 32]>,
     pub settings: RwLock<AppSettings>,
     pub started_at: i64,
     pub data_dir: PathBuf,
@@ -88,6 +90,21 @@ impl AppState {
         let _ = settings.normalize(&valid_profile_ids, false);
 
         let (identity, identity_error, identity_created_at) = load_identity(&db, &settings.device_name);
+        let clipboard_key = match load_clipboard_key() {
+            Ok(k) => {
+                db.set_encryption_key(k);
+                let migrated_clip = crate::clipboard::migrate_plaintext_entries(&db, &k);
+                let migrated_db = db.migrate_all_plaintext();
+                if migrated_clip > 0 || migrated_db > 0 {
+                    tracing::info!("encrypted {migrated_clip} clipboard row(s) and {migrated_db} database row(s) at rest");
+                }
+                Some(k)
+            }
+            Err(e) => {
+                tracing::warn!("clipboard DB encryption key unavailable: {e}");
+                None
+            }
+        };
         let adb = AdbClient::discover();
         let transfers = TransferEngine::new(adb.clone());
 
@@ -112,6 +129,7 @@ impl AppState {
             identity,
             identity_error,
             identity_created_at,
+            clipboard_key,
             settings: RwLock::new(settings),
             started_at: now_ms(),
             data_dir,
@@ -274,6 +292,23 @@ pub fn load_vault_key() -> Result<[u8; 32], String> {
             Ok(key)
         }
         Err(e) => Err(format!("Unable to read the vault key from the OS credential store: {e}")),
+    }
+}
+
+/// Load or create the 256-bit key used to encrypt `clipboard_history` rows in SQLite.
+pub fn load_clipboard_key() -> Result<[u8; 32], String> {
+    let entry = keyring::Entry::new(KEYRING_SERVICE, KEYRING_CLIPBOARD_USER)
+        .map_err(|e| format!("Secret store unavailable: {e}"))?;
+    match entry.get_password() {
+        Ok(hex_key) => mirrora_transfer::vault::parse_key_hex(&hex_key).map_err(|_| "Stored clipboard key is corrupt.".to_string()),
+        Err(keyring::Error::NoEntry) => {
+            let key = mirrora_transfer::vault::generate_key();
+            entry
+                .set_password(&hex::encode(key))
+                .map_err(|e| format!("Unable to store the clipboard key in the OS credential store: {e}"))?;
+            Ok(key)
+        }
+        Err(e) => Err(format!("Unable to read the clipboard key from the OS credential store: {e}")),
     }
 }
 

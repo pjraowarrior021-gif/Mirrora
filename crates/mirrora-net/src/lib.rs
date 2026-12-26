@@ -276,6 +276,7 @@ pub fn peer_fingerprint(stream: &tokio_rustls::client::TlsStream<tokio::net::Tcp
     conn.peer_certificates().and_then(|certs| certs.first()).map(|c| fingerprint_hex(c.as_ref()))
 }
 
+#[allow(deprecated)] // ring is pinned to avoid C/NASM build requirements on Windows GNU.
 pub fn ensure_ring_provider() {
     // Idempotent: installing twice is harmless; explicit provider usage also makes this optional.
     let _ = rustls::crypto::ring::default_provider().install_default();

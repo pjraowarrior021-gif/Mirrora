@@ -44,6 +44,7 @@ pub fn fp_bytes(hex_fp: &str) -> Result<[u8; 32], NetError> {
     Ok(out)
 }
 
+#[allow(deprecated)] // ring is pinned to avoid C/NASM build requirements on Windows GNU.
 fn provider() -> Arc<CryptoProvider> {
     Arc::new(rustls::crypto::ring::default_provider())
 }
