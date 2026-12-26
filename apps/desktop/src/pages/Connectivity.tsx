@@ -22,7 +22,7 @@ import {
   Usb,
   Wifi,
 } from "lucide-react";
-import { api, errorText } from "@/lib/api";
+import { api, errorText, onAppEvent } from "@/lib/api";
 import { useAppStore } from "@/store/app";
 import { PageBody, PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -109,12 +109,17 @@ function AdbPanel() {
   const [pairAddress, setPairAddress] = React.useState("");
   const [pairCode, setPairCode] = React.useState("");
   const [pairing, setPairing] = React.useState(false);
+  const [qrInfo, setQrInfo] = React.useState<{ serviceName: string; qrPayload: string; expiresAt: number } | null>(null);
+  const [qrDataUrl, setQrDataUrl] = React.useState<string | null>(null);
+  const [qrStatus, setQrStatus] = React.useState<{ status: string; message: string } | null>(null);
+  const [qrBusy, setQrBusy] = React.useState(false);
   const [connecting, setConnecting] = React.useState(false);
   const [mdnsBusy, setMdnsBusy] = React.useState(false);
   const [mdnsTried, setMdnsTried] = React.useState(false);
   const [tcpipDevice, setTcpipDevice] = React.useState("");
   const [tcpipPort, setTcpipPort] = React.useState("5555");
   const [tcpipBusy, setTcpipBusy] = React.useState(false);
+  const [tcpipAck, setTcpipAck] = React.useState(false);
   const [tcpipResult, setTcpipResult] = React.useState<{ device: string; output: string } | null>(null);
   const [busyService, setBusyService] = React.useState<string | null>(null);
   const [refreshing, setRefreshing] = React.useState(false);
@@ -143,8 +148,55 @@ function AdbPanel() {
 
   React.useEffect(() => {
     void loadMdns(true);
+    let unlisten: (() => void) | undefined;
+    void onAppEvent("adb-qr-status", (ev) => {
+      setQrStatus({ status: ev.status, message: ev.message });
+      if (ev.status === "connected" || ev.status === "expired" || ev.status === "cancelled") {
+        setQrInfo(null);
+        setQrDataUrl(null);
+      }
+      if (ev.status === "connected") {
+        void refreshDevices({ quiet: true });
+        pushToast({ kind: "success", title: "Phone connected via QR", message: ev.message });
+      }
+    }).then((fn) => {
+      unlisten = fn;
+    });
+    return () => {
+      if (unlisten) unlisten();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const startQrPair = async () => {
+    setQrBusy(true);
+    try {
+      const info = await api.adbQrPairBegin();
+      const url = await QRCode.toDataURL(info.qrPayload, {
+        errorCorrectionLevel: "M",
+        margin: 2,
+        width: 220,
+        color: { dark: "#0b0c10", light: "#ffffff" },
+      });
+      setQrInfo(info);
+      setQrDataUrl(url);
+      setQrStatus({
+        status: "waiting",
+        message: "On your phone: Developer options -> Wireless debugging -> Pair device with QR code.",
+      });
+    } catch (err) {
+      pushToast({ kind: "error", title: "Could not start QR pairing", message: errorText(err) });
+    } finally {
+      setQrBusy(false);
+    }
+  };
+
+  const cancelQrPair = async () => {
+    setQrInfo(null);
+    setQrDataUrl(null);
+    setQrStatus(null);
+    await api.adbQrPairCancel().catch(() => undefined);
+  };
 
   React.useEffect(() => {
     if (!tcpipDevice && androidDevices.length > 0) {
@@ -277,7 +329,37 @@ function AdbPanel() {
               </>
             }
           />
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+          <div className="mt-4 flex flex-col gap-3 rounded-xl border border-line bg-surface-2/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold text-fg">Scan QR code to pair &amp; connect (TLS 1.3)</p>
+              <p className="mt-1 text-xs text-fg-muted">
+                {qrStatus
+                  ? qrStatus.message
+                  : "Generates a single-use 130-bit random QR code (expires in 2 minutes). Works on home Wi-Fi or your phone hotspot."}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {!qrInfo ? (
+                  <Button variant="primary" size="sm" loading={qrBusy} onClick={() => void startQrPair()}>
+                    <QrCode />
+                    Show QR Code
+                  </Button>
+                ) : (
+                  <Button variant="secondary" size="sm" onClick={() => void cancelQrPair()}>
+                    Cancel
+                  </Button>
+                )}
+              </div>
+            </div>
+            {qrDataUrl ? (
+              <img
+                src={qrDataUrl}
+                alt="Android Wireless Debugging QR code"
+                className="size-[164px] shrink-0 rounded-xl border border-line bg-white p-1.5"
+              />
+            ) : null}
+          </div>
+          <Separator className="my-4" />
+          <div className="flex flex-col gap-2 sm:flex-row">
             <Input
               value={pairAddress}
               onChange={(e) => setPairAddress(e.target.value)}
@@ -354,8 +436,8 @@ function AdbPanel() {
         <Card className="p-5">
           <CardHeader
             icon={Smartphone}
-            title="Switch a USB device to TCP/IP"
-            description="Requires Remote input permission? No — this runs adb tcpip on the selected device, which restarts adbd in TCP mode."
+            title="Switch a USB device to legacy TCP/IP (unencrypted)"
+            description="Restarts adbd in plaintext TCP mode for Android 10 or older. Prefer Android 11+ Wireless Debugging (adb pair) above, which uses TLS 1.3."
           />
           {androidDevices.length === 0 ? (
             <EmptyState
@@ -367,7 +449,10 @@ function AdbPanel() {
             />
           ) : (
             <>
-              <div className="mt-4 grid gap-2 sm:grid-cols-[1fr_120px_auto]">
+              <div className="mt-3 rounded-xl border border-warn/30 bg-warn/10 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-warn">
+                Security warning: <span className="font-mono">adb tcpip</span> sends screen mirroring, input, and file transfer traffic without encryption over Wi-Fi. Use it only on a trusted private network.
+              </div>
+              <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_120px_auto]">
                 <select
                   value={tcpipDevice}
                   onChange={(e) => setTcpipDevice(e.target.value)}
@@ -376,7 +461,7 @@ function AdbPanel() {
                 >
                   {androidDevices.map((d) => (
                     <option key={d.id} value={d.id}>
-                      {d.alias || d.name} — {d.online ? "online" : d.status} · {d.transport === "adb_wifi" ? "Wi-Fi" : "USB"}
+                      {d.alias || d.name} · {d.online ? "online" : d.status} · {d.transport === "adb_wifi" ? "Wi-Fi" : "USB"}
                     </option>
                   ))}
                 </select>
@@ -388,11 +473,20 @@ function AdbPanel() {
                   placeholder="5555"
                   className="font-mono"
                 />
-                <Button variant="secondary" loading={tcpipBusy} onClick={() => void runTcpip()}>
+                <Button variant="secondary" loading={tcpipBusy} disabled={!tcpipAck} onClick={() => void runTcpip()}>
                   <Antenna />
                   Enable TCP/IP
                 </Button>
               </div>
+              <label className="mt-2.5 flex cursor-pointer items-center gap-2 text-[11.5px] text-fg-muted">
+                <input
+                  type="checkbox"
+                  checked={tcpipAck}
+                  onChange={(e) => setTcpipAck(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-warn"
+                />
+                I understand legacy TCP/IP ADB is unencrypted and will only use it on a trusted network.
+              </label>
               <p className="mt-2 text-[11.5px] leading-relaxed text-fg-muted">
                 After switching, unplug USB if you like, find the device's Wi-Fi IP in Android settings, then use Connect above
                 with <span className="font-mono">IP:{tcpipPort || "5555"}</span>. Reconnecting over Wi-Fi still requires the

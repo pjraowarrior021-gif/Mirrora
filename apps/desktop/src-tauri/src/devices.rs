@@ -11,6 +11,7 @@ use mirrora_core::{
 };
 use std::collections::HashSet;
 use std::sync::Arc;
+use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 
 pub fn load_all(db: &crate::db::Db) -> AppResult<Vec<Device>> {
@@ -181,7 +182,15 @@ async fn refresh_entries(app: &AppHandle, state: &Arc<AppState>, entries: &[AdbE
             dev.online = true;
             dev.status = DeviceStatus::Online;
             dev.trust = TrustState::Trusted;
-            dev.trust_basis = "ADB key authorized on the device (USB debugging)".into();
+            dev.trust_basis = match dev.transport {
+                Transport::AdbWifi if entry.serial.contains("_adb-tls-connect") => {
+                    "ADB key authorized (Android 11+ Wireless Debugging · TLS 1.3)".into()
+                }
+                Transport::AdbWifi => {
+                    "ADB key authorized (legacy TCP/IP · unencrypted Wi-Fi)".into()
+                }
+                _ => "ADB key authorized on the device (USB debugging)".into(),
+            };
             dev.last_error = None;
             dev.last_seen_at = Some(now);
             if dev.name.trim().is_empty() || dev.name == entry.serial {
@@ -360,6 +369,176 @@ pub(crate) fn is_local_adb_host(addr: &str) -> bool {
     }
     let lower = host.to_ascii_lowercase();
     lower == "localhost" || lower.ends_with(".local")
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QrPairInfo {
+    pub service_name: String,
+    pub qr_payload: String,
+    pub expires_at: i64,
+    pub ttl_seconds: u32,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QrPairStatusEvent {
+    pub status: String,
+    pub message: String,
+    pub address: Option<String>,
+}
+
+static QR_PAIR_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn random_alnum(len: usize) -> String {
+    use rand::RngCore;
+    const CHARSET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+    let mut bytes = vec![0u8; len];
+    rand::rngs::OsRng.fill_bytes(&mut bytes);
+    bytes.into_iter().map(|b| CHARSET[(b as usize) % CHARSET.len()] as char).collect()
+}
+
+pub fn adb_qr_pair_cancel(app: &AppHandle) {
+    QR_PAIR_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let _ = app.emit(
+        "adb-qr-status",
+        QrPairStatusEvent { status: "cancelled".into(), message: "QR pairing cancelled.".into(), address: None },
+    );
+}
+
+fn ip_only(addr: &str) -> &str {
+    if let Some(rest) = addr.strip_prefix('[') {
+        rest.split_once(']').map(|(h, _)| h).unwrap_or(addr)
+    } else {
+        addr.rsplit_once(':').map(|(h, _)| h).unwrap_or(addr)
+    }
+}
+
+pub async fn adb_qr_pair_begin(app: AppHandle, state: Arc<AppState>) -> AppResult<QrPairInfo> {
+    crate::security::ensure_unlocked(&state)?;
+    let token = QR_PAIR_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+    let ttl_seconds: u32 = 120;
+    let service_name = format!("mirrora-{}", random_alnum(10));
+    let password = random_alnum(22);
+    let qr_payload = format!("WIFI:T:ADB;S:{service_name};P:{password};;");
+    let expires_at = now_ms() + (ttl_seconds as i64) * 1000;
+
+    let app_bg = app.clone();
+    let state_bg = state.clone();
+    let svc_match = service_name.clone();
+    tauri::async_runtime::spawn(async move {
+        let _ = app_bg.emit(
+            "adb-qr-status",
+            QrPairStatusEvent {
+                status: "waiting".into(),
+                message: "Scan this QR code with your phone (Wireless debugging -> Pair device with QR code).".into(),
+                address: None,
+            },
+        );
+        while now_ms() < expires_at {
+            if QR_PAIR_SEQ.load(std::sync::atomic::Ordering::SeqCst) != token {
+                return;
+            }
+            if crate::security::is_locked(&state_bg) {
+                let _ = app_bg.emit(
+                    "adb-qr-status",
+                    QrPairStatusEvent { status: "cancelled".into(), message: "Cancelled because Privacy Lock engaged.".into(), address: None },
+                );
+                return;
+            }
+            if let Ok(services) = state_bg.adb.mdns_services().await {
+                if let Some(target) = services.into_iter().find(|s| {
+                    s.service_type == "adb_pairing"
+                        && (s.service_name == svc_match || s.service_name.contains(&svc_match))
+                        && is_local_adb_host(&s.address)
+                }) {
+                    match state_bg.adb.pair_qr(&target.address, &password).await {
+                        Ok(_) => {
+                            // Never log the QR password.
+                            state_bg.audit(
+                                &app_bg,
+                                "connectivity",
+                                "info",
+                                "You",
+                                "Wireless debugging QR paired (TLS)",
+                                &format!("Paired securely with {} using Android Wireless Debugging QR (TLS 1.3 + SPAKE2+).", target.address),
+                            );
+                            let _ = app_bg.emit(
+                                "adb-qr-status",
+                                QrPairStatusEvent {
+                                    status: "paired".into(),
+                                    message: "Paired over TLS 1.3! Connecting...".into(),
+                                    address: Some(target.address.clone()),
+                                },
+                            );
+                            let target_ip = ip_only(&target.address).to_string();
+                            // Briefly watch mDNS for the phone's _adb-tls-connect port on the same LAN IP.
+                            for _ in 0..8 {
+                                if QR_PAIR_SEQ.load(std::sync::atomic::Ordering::SeqCst) != token {
+                                    return;
+                                }
+                                tokio::time::sleep(Duration::from_millis(800)).await;
+                                if let Ok(svcs) = state_bg.adb.mdns_services().await {
+                                    if let Some(conn_svc) = svcs.into_iter().find(|s| {
+                                        s.service_type == "adb"
+                                            && is_local_adb_host(&s.address)
+                                            && ip_only(&s.address) == target_ip
+                                    }) {
+                                        if state_bg.adb.connect(&conn_svc.address).await.is_ok() {
+                                            let _ = refresh_devices(app_bg.clone(), state_bg.clone()).await;
+                                            let _ = app_bg.emit(
+                                                "adb-qr-status",
+                                                QrPairStatusEvent {
+                                                    status: "connected".into(),
+                                                    message: format!("Connected securely to {}. Ready to mirror!", conn_svc.address),
+                                                    address: Some(conn_svc.address),
+                                                },
+                                            );
+                                            return;
+                                        }
+                                    }
+                                }
+                            }
+                            let _ = refresh_devices(app_bg.clone(), state_bg.clone()).await;
+                            let _ = app_bg.emit(
+                                "adb-qr-status",
+                                QrPairStatusEvent {
+                                    status: "paired".into(),
+                                    message: "Paired over TLS 1.3. Click Refresh or enter the connect IP:port if it does not auto-connect.".into(),
+                                    address: Some(target.address),
+                                },
+                            );
+                            return;
+                        }
+                        Err(e) => {
+                            let _ = app_bg.emit(
+                                "adb-qr-status",
+                                QrPairStatusEvent {
+                                    status: "error".into(),
+                                    message: format!("QR pairing failed: {e}"),
+                                    address: Some(target.address),
+                                },
+                            );
+                            return;
+                        }
+                    }
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(1200)).await;
+        }
+        if QR_PAIR_SEQ.load(std::sync::atomic::Ordering::SeqCst) == token {
+            let _ = app_bg.emit(
+                "adb-qr-status",
+                QrPairStatusEvent {
+                    status: "expired".into(),
+                    message: "QR code expired. Generate a new one to pair.".into(),
+                    address: None,
+                },
+            );
+        }
+    });
+
+    Ok(QrPairInfo { service_name, qr_payload, expires_at, ttl_seconds })
 }
 
 pub async fn adb_pair(app: AppHandle, state: Arc<AppState>, address: String, code: String) -> AppResult<String> {

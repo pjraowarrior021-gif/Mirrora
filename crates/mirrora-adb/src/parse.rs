@@ -77,7 +77,9 @@ pub fn parse_mdns_services(output: &str) -> Vec<MdnsService> {
         }
         let service_name = tokens[0].trim_end_matches('.').to_string();
         let lower = line.to_ascii_lowercase();
-        let service_type = if lower.contains("_adb-tls-connect") || lower.contains("_adb._tcp") {
+        let service_type = if lower.contains("_adb-tls-pairing") {
+            "adb_pairing".to_string()
+        } else if lower.contains("_adb-tls-connect") || lower.contains("_adb._tcp") {
             "adb".to_string()
         } else if lower.contains("_googlecast") {
             "googlecast".to_string()

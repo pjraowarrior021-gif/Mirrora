@@ -88,6 +88,13 @@ pub fn run() {
                 tracing::warn!("workflow template seeding failed: {e}");
             }
             security::apply_audit_retention(&state);
+            let stale_parts = mirrora_transfer::engine::cleanup_stale_local_parts(
+                &files::downloads_dir(&state),
+                Duration::from_secs(24 * 3600),
+            );
+            if stale_parts > 0 {
+                tracing::info!("cleaned up {stale_parts} stale .mirrora-part file(s)");
+            }
 
             state.audit(
                 &handle,
@@ -142,6 +149,8 @@ pub fn run() {
             // devices & connectivity
             commands::list_devices,
             commands::refresh_devices,
+            commands::adb_qr_pair_begin,
+            commands::adb_qr_pair_cancel,
             commands::adb_pair,
             commands::adb_connect,
             commands::adb_disconnect,

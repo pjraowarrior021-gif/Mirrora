@@ -145,6 +145,20 @@ impl AdbClient {
         Ok(text)
     }
 
+    /// Official Android 11+ encrypted Wireless Debugging pairing using a QR password (TLS 1.3 + SPAKE2+).
+    pub async fn pair_qr(&self, address: &str, password: &str) -> Result<String> {
+        validate_host_port(address)?;
+        let trimmed = password.trim();
+        validate_qr_password(trimmed)?;
+        let out = self.run_raw(&["pair", address, trimmed], Duration::from_secs(25)).await?;
+        let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)).trim().to_string();
+        let lower = text.to_ascii_lowercase();
+        if !out.status.success() || lower.contains("failed") || lower.contains("unable to pair") || lower.contains("protocol fault") {
+            return Err(AdbError::DeviceError(if text.is_empty() { "adb pair failed".into() } else { text }));
+        }
+        Ok(text)
+    }
+
     pub async fn disconnect(&self, address: Option<&str>) -> Result<String> {
         let mut args = vec!["disconnect"];
         if let Some(a) = address {
@@ -496,6 +510,14 @@ pub fn validate_package(package: &str) -> Result<()> {
     Ok(())
 }
 
+pub fn validate_qr_password(password: &str) -> Result<()> {
+    let trimmed = password.trim();
+    if !(12..=64).contains(&trimmed.len()) || !trimmed.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        return Err(AdbError::InvalidArgument("QR pairing password must be 12-64 alphanumeric characters.".into()));
+    }
+    Ok(())
+}
+
 pub fn validate_pairing_code(code: &str) -> Result<()> {
     let trimmed = code.trim();
     if trimmed.len() != 6 || !trimmed.bytes().all(|b| b.is_ascii_digit()) {
@@ -641,5 +663,12 @@ mod tests {
         assert!(validate_pairing_code("1234567").is_err());
         assert!(validate_pairing_code("12ab56").is_err());
         assert!(validate_pairing_code("123456;rm").is_err());
+    }
+
+    #[test]
+    fn validates_qr_password() {
+        assert!(validate_qr_password("AbCdEfGhIjKl123456").is_ok());
+        assert!(validate_qr_password("short").is_err());
+        assert!(validate_qr_password("bad;password!12345").is_err());
     }
 }

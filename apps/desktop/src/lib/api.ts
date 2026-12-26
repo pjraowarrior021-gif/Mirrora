@@ -112,6 +112,9 @@ export const api = {
   // ---- devices & connectivity ----
   listDevices: () => call<Device[]>("list_devices"),
   refreshDevices: () => call<Device[]>("refresh_devices"),
+  adbQrPairBegin: () =>
+    call<{ serviceName: string; qrPayload: string; expiresAt: number; ttlSeconds: number }>("adb_qr_pair_begin"),
+  adbQrPairCancel: () => call<void>("adb_qr_pair_cancel"),
   adbPair: (address: string, code: string) => call<string>("adb_pair", { address, code }),
   adbConnect: (address: string) => call<Device[]>("adb_connect", { address }),
   adbDisconnect: (address: string) => call<Device[]>("adb_disconnect", { address }),
@@ -217,6 +220,7 @@ export const api = {
 // ---- events ----
 
 export interface AppEventMap {
+  "adb-qr-status": { status: string; message: string; address: string | null };
   "device-updated": Device;
   "device-removed": string;
   "devices-snapshot": Device[];

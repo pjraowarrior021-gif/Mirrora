@@ -202,6 +202,16 @@ pub async fn refresh_devices(app: AppHandle, state: AppStateHandle<'_>) -> AppRe
 }
 
 #[tauri::command]
+pub async fn adb_qr_pair_begin(app: AppHandle, state: AppStateHandle<'_>) -> AppResult<devices::QrPairInfo> {
+    devices::adb_qr_pair_begin(app, state.inner().clone()).await
+}
+
+#[tauri::command]
+pub fn adb_qr_pair_cancel(app: AppHandle) {
+    devices::adb_qr_pair_cancel(&app);
+}
+
+#[tauri::command]
 pub async fn adb_pair(app: AppHandle, state: AppStateHandle<'_>, address: String, code: String) -> AppResult<String> {
     devices::adb_pair(app, state.inner().clone(), address, code).await
 }
@@ -394,7 +404,7 @@ pub fn vault_delete(app: AppHandle, state: AppStateHandle<'_>, id: String) -> Ap
 
 #[tauri::command]
 pub fn list_clipboard_history(state: AppStateHandle<'_>) -> AppResult<Vec<ClipboardEntry>> {
-    clipboard::list(&state.db)
+    clipboard::list_with_key(&state.db, state.clipboard_key.as_ref())
 }
 
 #[tauri::command]
