@@ -84,4 +84,39 @@
       }
     });
   }
+
+  // Client-side #pair handler for universal camera / Google Lens QR scans.
+  // URL fragments are never sent to the web server.
+  function handlePairFragment() {
+    const hash = window.location.hash || "";
+    if (!hash.startsWith("#pair?")) return;
+    const params = new URLSearchParams(hash.slice("#pair?".length));
+    const uri = params.get("u") || "";
+    if (!uri.startsWith("mirrora://pair")) return;
+    const panel = document.getElementById("pair-panel");
+    const uriText = document.getElementById("pair-uri-text");
+    const openLink = document.getElementById("open-pair-app");
+    const copyPairBtn = document.getElementById("copy-pair-btn");
+    const pairStatus = document.getElementById("pair-status");
+    if (!panel || !uriText || !openLink) return;
+    panel.classList.remove("is-hidden");
+    uriText.textContent = uri;
+    openLink.setAttribute("href", uri);
+    if (copyPairBtn && pairStatus) {
+      copyPairBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(uri);
+          copyPairBtn.textContent = "Copied";
+          pairStatus.textContent = "Pairing link copied.";
+          setTimeout(() => {
+            copyPairBtn.textContent = "Copy Link";
+          }, 1800);
+        } catch {
+          pairStatus.textContent = "Clipboard access unavailable. Copy the link manually.";
+        }
+      });
+    }
+  }
+  handlePairFragment();
+  window.addEventListener("hashchange", handlePairFragment);
 })();

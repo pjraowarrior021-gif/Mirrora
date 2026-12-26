@@ -673,7 +673,10 @@ function LinkPanel() {
       setQr(null);
       return;
     }
-    QRCode.toDataURL(pairing.uri, {
+    // Wrap in an HTTPS fragment URL so Google Lens and any camera app can scan it.
+    // Everything after `#` stays local in the browser and is never sent to GitHub Pages.
+    const universalQrUrl = `https://pjraowarrior021-gif.github.io/mirrora/#pair?u=${encodeURIComponent(pairing.uri)}`;
+    QRCode.toDataURL(universalQrUrl, {
       errorCorrectionLevel: "M",
       margin: 1,
       width: 440,
