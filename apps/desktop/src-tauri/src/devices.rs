@@ -233,12 +233,15 @@ async fn refresh_entries(app: &AppHandle, state: &Arc<AppState>, entries: &[AdbE
         if listed.contains(&serial) {
             continue;
         }
-        let changed = dev.online || dev.status != DeviceStatus::Offline || dev.last_error.as_deref() != Some("Not currently visible to ADB.");
+        let had_stale_error = dev.last_error.as_deref() == Some("Not currently visible to ADB.");
+        let changed = dev.online || dev.status != DeviceStatus::Offline || had_stale_error;
         if changed {
             dev.online = false;
             dev.status = DeviceStatus::Offline;
             dev.updated_at = now;
-            dev.last_error = Some("Not currently visible to ADB.".into());
+            if had_stale_error {
+                dev.last_error = None;
+            }
             dev.capabilities = capabilities_for(dev);
             let copy = dev.clone();
             store(&state.db, &copy)?;

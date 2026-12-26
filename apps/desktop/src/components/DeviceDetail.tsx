@@ -299,9 +299,15 @@ export function DeviceDetail() {
             </Alert>
           ) : null}
 
-          {device.lastError && device.trust !== "revoked" ? (
+          {device.lastError &&
+          device.lastError !== "Not currently visible to ADB." &&
+          device.trust !== "revoked" ? (
             <Alert tone="warning" icon={TriangleExclamationPoint} title="Device reported a problem">
               {device.lastError}
+            </Alert>
+          ) : !device.online && device.trust !== "revoked" && device.status !== "unauthorized" ? (
+            <Alert tone="info" title="Device is offline">
+              Plug it in via USB with USB debugging enabled, or connect over trusted local Wi-Fi in Connectivity.
             </Alert>
           ) : null}
 
