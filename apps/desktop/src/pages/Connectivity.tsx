@@ -174,8 +174,8 @@ function AdbPanel() {
       const info = await api.adbQrPairBegin();
       const url = await QRCode.toDataURL(info.qrPayload, {
         errorCorrectionLevel: "M",
-        margin: 2,
-        width: 220,
+        margin: 1,
+        width: 180,
         color: { dark: "#0b0c10", light: "#ffffff" },
       });
       setQrInfo(info);
