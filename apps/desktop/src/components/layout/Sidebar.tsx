@@ -114,7 +114,7 @@ export function Sidebar() {
                   {active ? (
                     <span
                       aria-hidden="true"
-                      className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-primary shadow-[0_0_10px_var(--primary)]"
+                      className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-primary"
                     />
                   ) : null}
                   <Icon

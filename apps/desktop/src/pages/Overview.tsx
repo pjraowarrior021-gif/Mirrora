@@ -69,7 +69,7 @@ export default function OverviewPage() {
   if (bootError && !ready) {
     return (
       <PageBody>
-        <PageHeader icon={LayoutDashboard} title="Overview" description="Your devices. One connected ecosystem." />
+        <PageHeader icon={LayoutDashboard} title="Home" description="Connect and mirror your Android device." />
         <EmptyState
           icon={TriangleExclamationPoint}
           title="MIRRORA could not start its local engine"
@@ -797,7 +797,7 @@ function AutomationWidget({ onNavigate }: { onNavigate: (p: "automation") => voi
             compact
             icon={Workflow}
             title="No workflows yet"
-            description="Start from a template such as “Notify when a trusted device connects” — all actions run locally."
+            description="Start from a template such as “Notify when a trusted device connects”. All actions run locally."
             action={
               <Button variant="secondary" size="sm" onClick={() => onNavigate("automation")}>
                 Browse templates

@@ -556,7 +556,7 @@ export default function MirrorStudioPage() {
               compact
               icon={MonitorPlay}
               title="No active mirror sessions"
-              description="Start one from the left. MIRRORA launches scrcpy directly with a validated argument list — it never runs a shell."
+              description="Start one from the left. MIRRORA launches scrcpy directly with a validated argument list (no shell)."
             />
           ) : (
             <div className="flex flex-col gap-3">

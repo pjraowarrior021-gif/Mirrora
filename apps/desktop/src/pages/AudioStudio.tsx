@@ -368,7 +368,7 @@ export default function AudioStudioPage() {
               </div>
               <HonestNote>
                 Audio forwarding requires Android 11 or newer and scrcpy 3+. Older devices will still mirror but stay silent; scrcpy’s
-                log reports why. Recording audio to a file is not offered here — recordings capture video with audio only when started from
+                log reports why. Recording audio to a file is not offered here. Recordings capture video with audio only when started from
                 Recording Studio with an audio-enabled profile.
               </HonestNote>
             </>
