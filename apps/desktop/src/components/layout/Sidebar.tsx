@@ -1,7 +1,7 @@
 import * as React from "react";
-import { ShieldCheck, Siren, TriangleExclamationPoint } from "lucide-react";
+import { ChevronDown, ChevronRight, ShieldCheck, Siren, TriangleExclamationPoint } from "lucide-react";
 import { useAppStore } from "@/store/app";
-import { PAGES, PAGE_GROUPS } from "@/lib/nav";
+import { PAGES } from "@/lib/nav";
 import { cn } from "@/lib/cn";
 import { Kbd, StatusDot } from "@/components/ui/primitives";
 import { engagePrivacyLock } from "@/lib/actions";
@@ -26,7 +26,13 @@ export function Sidebar() {
   const version = useAppStore((s) => s.version);
 
   const [width, setWidth] = React.useState(settings.sidebarWidth);
+  const PRIMARY_IDS = React.useMemo(() => new Set(["overview", "mirror", "files", "security"]), []);
+  const [moreOpen, setMoreOpen] = React.useState(() => !PRIMARY_IDS.has(page));
   const drag = React.useRef<{ startX: number; startW: number } | null>(null);
+
+  React.useEffect(() => {
+    if (!PRIMARY_IDS.has(page)) setMoreOpen(true);
+  }, [PRIMARY_IDS, page]);
 
   React.useEffect(() => {
     setWidth(settings.sidebarWidth);
@@ -79,13 +85,79 @@ export function Sidebar() {
       aria-label="Primary navigation"
     >
       <nav className="flex-1 overflow-y-auto px-2.5 pb-3 pt-3">
-        {PAGE_GROUPS.map((group) => (
-          <div key={group} className="mb-4 last:mb-0">
-            <p className="mb-1.5 px-2.5 text-[10px] font-bold uppercase tracking-[0.16em] text-fg-subtle">
-              {group}
-            </p>
-            <ul className="flex flex-col gap-0.5">
-              {PAGES.filter((p) => p.group === group).map((item) => {
+        <ul className="flex flex-col gap-1">
+          {PAGES.filter((p) => PRIMARY_IDS.has(p.id)).map((item) => {
+            const active = item.id === page;
+            const Icon = item.icon;
+            const badge = badges[item.id];
+            const label =
+              item.id === "overview"
+                ? "Home"
+                : item.id === "mirror"
+                  ? "Mirror"
+                  : item.id === "files"
+                    ? "Files"
+                    : "Security";
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => setPage(item.id)}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "focus-ring group relative flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[13.5px] font-semibold transition-colors duration-150",
+                    active
+                      ? "bg-primary-soft text-fg"
+                      : "text-fg-muted hover:bg-surface-2/70 hover:text-fg",
+                  )}
+                >
+                  {active ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-primary shadow-[0_0_10px_var(--primary)]"
+                    />
+                  ) : null}
+                  <Icon
+                    className={cn(
+                      "size-[18px] shrink-0 transition-colors",
+                      active ? "text-primary-strong" : "text-fg-subtle group-hover:text-fg-muted",
+                    )}
+                  />
+                  <span className="min-w-0 flex-1 truncate">{label}</span>
+                  {badge ? (
+                    <span
+                      className={cn(
+                        "min-w-5 rounded-md px-1.5 py-0.5 text-center text-[10.5px] font-bold leading-none",
+                        badge.tone === "warning"
+                          ? "bg-warning-soft text-warning"
+                          : badge.tone === "success"
+                            ? "bg-success-soft text-success"
+                            : "bg-primary text-primary-fg",
+                      )}
+                    >
+                      {badge.count}
+                    </span>
+                  ) : null}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+
+        <div className="mt-5 border-t border-line/70 pt-3">
+          <button
+            type="button"
+            onClick={() => setMoreOpen((v) => !v)}
+            aria-expanded={moreOpen}
+            className="focus-ring flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-fg-subtle transition-colors hover:bg-surface-2/50 hover:text-fg-muted"
+          >
+            <span>More tools</span>
+            {moreOpen ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
+          </button>
+
+          {moreOpen ? (
+            <ul className="mt-1.5 flex flex-col gap-0.5">
+              {PAGES.filter((p) => !PRIMARY_IDS.has(p.id)).map((item) => {
                 const active = item.id === page;
                 const Icon = item.icon;
                 const badge = badges[item.id];
@@ -96,21 +168,15 @@ export function Sidebar() {
                       onClick={() => setPage(item.id)}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "focus-ring group relative flex h-8.5 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[13px] font-semibold transition-colors duration-150",
+                        "focus-ring group relative flex h-8.5 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[12.5px] font-semibold transition-colors duration-150",
                         active
                           ? "bg-primary-soft text-fg"
                           : "text-fg-muted hover:bg-surface-2/70 hover:text-fg",
                       )}
                     >
-                      {active ? (
-                        <span
-                          aria-hidden="true"
-                          className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r-full bg-primary shadow-[0_0_10px_var(--primary)]"
-                        />
-                      ) : null}
                       <Icon
                         className={cn(
-                          "size-[17px] shrink-0 transition-colors",
+                          "size-[16px] shrink-0 transition-colors",
                           active ? "text-primary-strong" : "text-fg-subtle group-hover:text-fg-muted",
                         )}
                       />
@@ -118,7 +184,7 @@ export function Sidebar() {
                       {badge ? (
                         <span
                           className={cn(
-                            "min-w-5 rounded-md px-1.5 py-0.5 text-center text-[10.5px] font-bold leading-none",
+                            "min-w-5 rounded-md px-1.5 py-0.5 text-center text-[10px] font-bold leading-none",
                             badge.tone === "warning"
                               ? "bg-warning-soft text-warning"
                               : badge.tone === "success"
@@ -134,8 +200,8 @@ export function Sidebar() {
                 );
               })}
             </ul>
-          </div>
-        ))}
+          ) : null}
+        </div>
       </nav>
 
       <div className="border-t border-line px-3 pb-3 pt-3">

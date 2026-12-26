@@ -62,6 +62,7 @@ export default function OverviewPage() {
   const setPage = useAppStore((s) => s.setPage);
   const [customizing, setCustomizing] = React.useState(false);
   const [refreshing, setRefreshing] = React.useState(false);
+  const [showFullDashboard, setShowFullDashboard] = React.useState(false);
 
   const widgets = React.useMemo(() => orderedVisibleWidgets(settings), [settings]);
 
@@ -86,69 +87,258 @@ export default function OverviewPage() {
   return (
     <PageBody>
       <PageHeader
-        icon={LayoutDashboard}
-        eyebrow={
-          <>
-            <span>Local-first device hub</span>
-            <span className="text-fg-subtle">·</span>
-            <span className="text-fg-muted">No cloud account, no telemetry</span>
-          </>
-        }
-        title="Your devices. One connected ecosystem."
-        description="Mirror, transfer, automate and secure every phone, tablet, TV and PC from one calm workspace — using transports that are verifiably available right now."
+        icon={Smartphone}
+        title="Connect & Mirror"
+        description="Plug in your phone over USB or Wi-Fi and start mirroring in one tap."
         actions={
-          <>
-            <Button
-              variant="secondary"
-              size="sm"
-              loading={refreshing}
-              onClick={async () => {
-                setRefreshing(true);
-                await refreshDevices({ quiet: true });
-                setRefreshing(false);
-              }}
-            >
-              <RefreshCw />
-              Refresh
-            </Button>
-            <Button variant="secondary" size="sm" onClick={() => setCustomizing(true)}>
-              <SlidersHorizontal />
-              Customise
-            </Button>
-          </>
+          <Button
+            variant="secondary"
+            size="sm"
+            loading={refreshing}
+            onClick={async () => {
+              setRefreshing(true);
+              await refreshDevices({ quiet: true });
+              setRefreshing(false);
+            }}
+          >
+            <RefreshCw />
+            Refresh
+          </Button>
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {widgets.map((id) => (
-          <div key={id} className={cn("col-span-1 animate-rise", SPANS[id])}>
-            {id === "quick-actions" ? <QuickActions onNavigate={setPage} /> : null}
-            {id === "ecosystem" ? <EcosystemWidget /> : null}
-            {id === "devices" ? <DevicesWidget onNavigate={setPage} /> : null}
-            {id === "active-work" ? <ActiveWorkWidget onNavigate={setPage} /> : null}
-            {id === "transfers" ? <TransfersWidget onNavigate={setPage} /> : null}
-            {id === "automation" ? <AutomationWidget onNavigate={setPage} /> : null}
-            {id === "activity" ? <ActivityWidget onNavigate={setPage} /> : null}
-          </div>
-        ))}
+      <OneTapHero onNavigate={setPage} />
+
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <Button variant="ghost" size="sm" onClick={() => setShowFullDashboard((v) => !v)}>
+          {showFullDashboard ? <EyeOff /> : <Eye />}
+          {showFullDashboard ? "Hide full dashboard" : "Show full dashboard"}
+        </Button>
+        {showFullDashboard ? (
+          <Button variant="secondary" size="sm" onClick={() => setCustomizing(true)}>
+            <SlidersHorizontal />
+            Customise
+          </Button>
+        ) : null}
       </div>
 
-      {widgets.length === 0 ? (
-        <EmptyState
-          icon={EyeOff}
-          title="Every dashboard widget is hidden"
-          description="Turn widgets back on to see ecosystem status, devices and activity here."
-          action={
-            <Button variant="primary" size="sm" onClick={() => setCustomizing(true)}>
-              <SlidersHorizontal />
-              Customise dashboard
-            </Button>
-          }
-        />
+      {showFullDashboard ? (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          {widgets.map((id) => (
+            <div key={id} className={cn("col-span-1 animate-rise", SPANS[id])}>
+              {id === "quick-actions" ? <QuickActions onNavigate={setPage} /> : null}
+              {id === "ecosystem" ? <EcosystemWidget /> : null}
+              {id === "devices" ? <DevicesWidget onNavigate={setPage} /> : null}
+              {id === "active-work" ? <ActiveWorkWidget onNavigate={setPage} /> : null}
+              {id === "transfers" ? <TransfersWidget onNavigate={setPage} /> : null}
+              {id === "automation" ? <AutomationWidget onNavigate={setPage} /> : null}
+              {id === "activity" ? <ActivityWidget onNavigate={setPage} /> : null}
+            </div>
+          ))}
+        </div>
       ) : null}
 
       <CustomizeDialog open={customizing} onClose={() => setCustomizing(false)} />
     </PageBody>
+  );
+}
+
+/* ------------------------------------------------------------ One-Tap Hero */
+
+const ONE_TAP_PERMS = [
+  { id: "screen_view", label: "Screen viewing", note: "Live mirror & screenshots" },
+  { id: "remote_input", label: "Remote input", note: "Mouse & keyboard control" },
+  { id: "audio", label: "Audio", note: "Forward phone audio (Android 11+)" },
+  { id: "file_access", label: "File access", note: "Two-way file transfers" },
+] as const;
+
+function OneTapHero({ onNavigate }: { onNavigate: (p: "mirror" | "files" | "connectivity" | "security") => void }) {
+  const devices = useAppStore((s) => s.devices);
+  const mirrors = useAppStore((s) => s.mirrors);
+  const settings = useAppStore((s) => s.settings);
+  const setDevices = useAppStore((s) => s.setDevices);
+  const pushToast = useAppStore((s) => s.pushToast);
+
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+
+  // Pick the best online Android device first, otherwise first Android device.
+  const target = React.useMemo(() => {
+    const androidOnline = devices.find((d) => d.online && d.serial && d.kind.startsWith("android_"));
+    if (androidOnline) return androidOnline;
+    const anyOnline = devices.find((d) => d.online && d.serial);
+    if (anyOnline) return anyOnline;
+    return devices[0] ?? null;
+  }, [devices]);
+
+  const activeMirror = target ? mirrors.find((m) => m.deviceId === target.id) ?? null : null;
+  const now = Date.now();
+  const grantedSet = React.useMemo(() => {
+    const s = new Set<string>();
+    if (!target) return s;
+    for (const p of target.permissions) {
+      if (!p.expiresAt || p.expiresAt > now) s.add(p.permission);
+    }
+    return s;
+  }, [target, now]);
+  const missingPerms = ONE_TAP_PERMS.filter((p) => !grantedSet.has(p.id));
+  const readyToMirror = Boolean(target && target.online && target.serial && target.trust === "trusted" && missingPerms.length === 0);
+
+  const startNow = async () => {
+    if (!target) return;
+    setBusy(true);
+    try {
+      const { api } = await import("@/lib/api");
+      if (target.online && target.serial && missingPerms.length > 0) {
+        let latest = target;
+        for (const perm of missingPerms) {
+          latest = await api.setPermission(target.id, perm.id, true, null);
+        }
+        setDevices(devices.map((d) => (d.id === latest.id ? latest : d)));
+      }
+      await api.startMirror({
+        deviceId: target.id,
+        profileId: settings.defaultMirrorProfileId || "builtin-balanced",
+      });
+      setConfirmOpen(false);
+      pushToast({ kind: "success", title: "Mirror started", message: target.alias || target.name });
+    } catch (err) {
+      const { errorText } = await import("@/lib/api");
+      pushToast({ kind: "error", title: "Could not start mirror", message: errorText(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const stopNow = async () => {
+    if (!activeMirror) return;
+    setBusy(true);
+    try {
+      const { api } = await import("@/lib/api");
+      await api.stopMirror(activeMirror.id);
+      pushToast({ kind: "info", title: "Mirror stopped" });
+    } catch (err) {
+      const { errorText } = await import("@/lib/api");
+      pushToast({ kind: "error", title: "Could not stop mirror", message: errorText(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!target) {
+    return (
+      <Card className="p-7 sm:p-8">
+        <div className="mx-auto flex max-w-lg flex-col items-center text-center">
+          <span className="grid size-14 place-items-center rounded-2xl border border-line bg-surface-2 text-primary-strong">
+            <Smartphone className="size-7" />
+          </span>
+          <h2 className="mt-4 text-xl font-extrabold tracking-[-0.02em] text-fg">Plug in your phone to start</h2>
+          <p className="mt-2 text-sm leading-relaxed text-fg-muted">
+            Connect via USB with USB debugging enabled, or pair over trusted home Wi-Fi.
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+            <Button variant="primary" onClick={() => void refreshDevices({ quiet: false })}>
+              <RefreshCw />
+              Scan for phone
+            </Button>
+            <Button variant="secondary" onClick={() => onNavigate("connectivity")}>
+              Wi-Fi setup
+            </Button>
+          </div>
+        </div>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="p-6 sm:p-8">
+      <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+        <div className="flex min-w-0 items-center gap-4">
+          <DeviceAvatar kind={target.kind} size="lg" />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="truncate text-xl font-extrabold tracking-[-0.02em] text-fg">
+                {target.alias || target.name}
+              </h2>
+              <Badge tone={target.online ? "success" : "warning"}>
+                {activeMirror ? "Mirroring live" : target.online ? "Ready" : target.status}
+              </Badge>
+            </div>
+            <p className="mt-1 text-xs text-fg-muted">
+              {target.battery?.level != null ? `Battery ${target.battery.level}% · ` : ""}
+              {target.transport === "adb_usb" ? "USB (Encrypted physical link)" : "Local Wi-Fi"}
+              {missingPerms.length > 0 && target.online
+                ? ` · ${missingPerms.length} permission${missingPerms.length === 1 ? "" : "s"} needed`
+                : " · All permissions granted"}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {activeMirror ? (
+            <Button variant="danger" size="lg" loading={busy} onClick={() => void stopNow()}>
+              Stop Mirror
+            </Button>
+          ) : !target.online ? (
+            <Button variant="secondary" size="lg" onClick={() => onNavigate("connectivity")}>
+              Finish Connection
+            </Button>
+          ) : readyToMirror ? (
+            <Button variant="primary" size="lg" loading={busy} onClick={() => void startNow()}>
+              <MonitorPlay />
+              Mirror Now
+            </Button>
+          ) : (
+            <Button variant="primary" size="lg" loading={busy} onClick={() => setConfirmOpen(true)}>
+              <ShieldCheck />
+              Authorize &amp; Mirror
+            </Button>
+          )}
+          <Button variant="secondary" size="sm" onClick={() => onNavigate("files")}>
+            <FolderOpen />
+            Files
+          </Button>
+        </div>
+      </div>
+
+      <Dialog
+        open={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        title="One-tap permission approval"
+        description={`Explicitly grant these permissions to ${target.alias || target.name} and start mirroring immediately.`}
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setConfirmOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" size="sm" loading={busy} onClick={() => void startNow()}>
+              <ShieldCheck />
+              Grant &amp; Start Mirror
+            </Button>
+          </div>
+        }
+      >
+        <ul className="flex flex-col gap-2">
+          {ONE_TAP_PERMS.map((perm) => {
+            const already = grantedSet.has(perm.id);
+            return (
+              <li
+                key={perm.id}
+                className="flex items-center justify-between rounded-xl border border-line bg-surface-2/60 px-3.5 py-2.5 text-xs"
+              >
+                <div>
+                  <div className="font-bold text-fg">{perm.label}</div>
+                  <div className="text-fg-muted">{perm.note}</div>
+                </div>
+                <Badge tone={already ? "success" : "primary"}>
+                  {already ? "Granted" : "Will grant"}
+                </Badge>
+              </li>
+            );
+          })}
+        </ul>
+      </Dialog>
+    </Card>
   );
 }
 
