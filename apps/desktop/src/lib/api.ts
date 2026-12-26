@@ -112,6 +112,7 @@ export const api = {
   // ---- devices & connectivity ----
   listDevices: () => call<Device[]>("list_devices"),
   refreshDevices: () => call<Device[]>("refresh_devices"),
+  adbPair: (address: string, code: string) => call<string>("adb_pair", { address, code }),
   adbConnect: (address: string) => call<Device[]>("adb_connect", { address }),
   adbDisconnect: (address: string) => call<Device[]>("adb_disconnect", { address }),
   adbTcpip: (deviceId: string, port: number) => call<string>("adb_tcpip", { deviceId, port }),

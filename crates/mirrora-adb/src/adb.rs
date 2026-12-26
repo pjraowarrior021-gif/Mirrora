@@ -131,6 +131,20 @@ impl AdbClient {
         Ok(text)
     }
 
+    /// Official Android 11+ encrypted Wireless Debugging pairing (TLS 1.3 + SPAKE2+).
+    pub async fn pair(&self, address: &str, code: &str) -> Result<String> {
+        validate_host_port(address)?;
+        let trimmed = code.trim();
+        validate_pairing_code(trimmed)?;
+        let out = self.run_raw(&["pair", address, trimmed], Duration::from_secs(25)).await?;
+        let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)).trim().to_string();
+        let lower = text.to_ascii_lowercase();
+        if !out.status.success() || lower.contains("failed") || lower.contains("unable to pair") || lower.contains("protocol fault") {
+            return Err(AdbError::DeviceError(if text.is_empty() { "adb pair failed".into() } else { text }));
+        }
+        Ok(text)
+    }
+
     pub async fn disconnect(&self, address: Option<&str>) -> Result<String> {
         let mut args = vec!["disconnect"];
         if let Some(a) = address {
@@ -482,6 +496,14 @@ pub fn validate_package(package: &str) -> Result<()> {
     Ok(())
 }
 
+pub fn validate_pairing_code(code: &str) -> Result<()> {
+    let trimmed = code.trim();
+    if trimmed.len() != 6 || !trimmed.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(AdbError::InvalidArgument("Wireless debugging pairing code must be exactly 6 digits.".into()));
+    }
+    Ok(())
+}
+
 pub fn validate_host_port(value: &str) -> Result<()> {
     let value = value.trim();
     if value.is_empty() || value.len() > 255 || value.chars().any(|c| c.is_whitespace() || c == ';' || c == '&' || c == '|') {
@@ -609,5 +631,15 @@ mod tests {
         assert!(normalize_remote_path("relative/path").is_err());
         assert!(normalize_remote_path("/sdcard/a\nb").is_err());
         assert!(normalize_remote_path("").is_err());
+    }
+
+    #[test]
+    fn validates_pairing_code() {
+        assert!(validate_pairing_code("123456").is_ok());
+        assert!(validate_pairing_code(" 048291 ").is_ok());
+        assert!(validate_pairing_code("12345").is_err());
+        assert!(validate_pairing_code("1234567").is_err());
+        assert!(validate_pairing_code("12ab56").is_err());
+        assert!(validate_pairing_code("123456;rm").is_err());
     }
 }

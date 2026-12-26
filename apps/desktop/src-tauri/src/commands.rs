@@ -202,6 +202,11 @@ pub async fn refresh_devices(app: AppHandle, state: AppStateHandle<'_>) -> AppRe
 }
 
 #[tauri::command]
+pub async fn adb_pair(app: AppHandle, state: AppStateHandle<'_>, address: String, code: String) -> AppResult<String> {
+    devices::adb_pair(app, state.inner().clone(), address, code).await
+}
+
+#[tauri::command]
 pub async fn adb_connect(app: AppHandle, state: AppStateHandle<'_>, address: String) -> AppResult<Vec<Device>> {
     devices::adb_connect(app, state.inner().clone(), address).await
 }

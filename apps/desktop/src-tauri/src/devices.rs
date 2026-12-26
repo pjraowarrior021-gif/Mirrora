@@ -362,6 +362,36 @@ pub(crate) fn is_local_adb_host(addr: &str) -> bool {
     lower == "localhost" || lower.ends_with(".local")
 }
 
+pub async fn adb_pair(app: AppHandle, state: Arc<AppState>, address: String, code: String) -> AppResult<String> {
+    crate::security::ensure_unlocked(&state)?;
+    let addr = address.trim().to_string();
+    if !is_local_adb_host(&addr) {
+        state.audit(
+            &app,
+            "connectivity",
+            "warning",
+            "System",
+            "Non-LAN ADB pair blocked",
+            &format!("Refused Wireless Debugging pairing to non-local address {addr}."),
+        );
+        return Err(coded(
+            "invalid_arguments",
+            "Wireless debugging pairing is restricted to local LAN, loopback, or .local addresses.",
+        ));
+    }
+    let out = state.adb.pair(&addr, &code).await.map_err(from_adb)?;
+    // Never write the pairing code to the audit log.
+    state.audit(
+        &app,
+        "connectivity",
+        "info",
+        "You",
+        "Wireless debugging paired (TLS)",
+        &format!("Paired securely with {addr} using Android Wireless Debugging (TLS 1.3 + SPAKE2+)."),
+    );
+    Ok(out)
+}
+
 pub async fn adb_connect(app: AppHandle, state: Arc<AppState>, address: String) -> AppResult<Vec<Device>> {
     crate::security::ensure_unlocked(&state)?;
     let addr = address.trim().to_string();

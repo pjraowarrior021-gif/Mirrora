@@ -106,6 +106,9 @@ function AdbPanel() {
   const setMdns = useAppStore((s) => s.setMdns);
 
   const [address, setAddress] = React.useState("");
+  const [pairAddress, setPairAddress] = React.useState("");
+  const [pairCode, setPairCode] = React.useState("");
+  const [pairing, setPairing] = React.useState(false);
   const [connecting, setConnecting] = React.useState(false);
   const [mdnsBusy, setMdnsBusy] = React.useState(false);
   const [mdnsTried, setMdnsTried] = React.useState(false);
@@ -149,6 +152,26 @@ function AdbPanel() {
       if (preferred) setTcpipDevice(preferred.id);
     }
   }, [androidDevices, tcpipDevice]);
+
+  const pairWifi = async () => {
+    const target = pairAddress.trim();
+    const code = pairCode.trim();
+    if (!target || !/^\d{6}$/.test(code)) {
+      pushToast({ kind: "warning", title: "Enter pairing IP:port and 6-digit code", message: "Open Wireless debugging on your phone, tap Pair device with pairing code." });
+      return;
+    }
+    setPairing(true);
+    try {
+      const msg = await api.adbPair(target, code);
+      pushToast({ kind: "success", title: "Paired securely (TLS)", message: msg || "Now enter the main Wireless debugging IP:port below and tap Connect." });
+      setPairCode("");
+      await loadMdns(true);
+    } catch (err) {
+      pushToast({ kind: "error", title: "Pairing failed", message: errorText(err) });
+    } finally {
+      setPairing(false);
+    }
+  };
 
   const connect = async (raw?: string) => {
     const target = (raw ?? address).trim();
@@ -256,6 +279,37 @@ function AdbPanel() {
           />
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
             <Input
+              value={pairAddress}
+              onChange={(e) => setPairAddress(e.target.value)}
+              placeholder="Pairing IP:port (e.g. 192.168.0.102:37123)"
+              aria-label="Wireless debugging pairing address"
+              spellCheck={false}
+              autoComplete="off"
+              className="font-mono"
+            />
+            <Input
+              value={pairCode}
+              onChange={(e) => setPairCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void pairWifi();
+              }}
+              placeholder="6-digit code"
+              aria-label="6-digit pairing code"
+              inputMode="numeric"
+              autoComplete="off"
+              className="font-mono sm:w-36"
+            />
+            <Button variant="primary" loading={pairing} onClick={() => void pairWifi()}>
+              <KeyRound />
+              Pair (TLS)
+            </Button>
+          </div>
+          <p className="mt-2 text-xs text-fg-muted">
+            On Android 11+ (including Android 16): Developer options &rarr; Wireless debugging &rarr; Pair device with pairing code. Encrypted end-to-end with TLS 1.3; pairing codes are never logged.
+          </p>
+          <Separator className="my-4" />
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Input
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               onKeyDown={(e) => {
@@ -293,8 +347,7 @@ function AdbPanel() {
             </div>
           ) : null}
           <HonestNote className="mt-3">
-            ADB connect/disconnect runs adb with an argument vector — no shell is involved. Wireless debugging pairing codes are
-            handled by Android itself and are never seen or stored by MIRRORA.
+            Pairing and connect run adb with a validated argument vector (no shell). Pairing codes are never stored or written to the audit log.
           </HonestNote>
         </Card>
 

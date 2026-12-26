@@ -142,6 +142,7 @@ pub fn run() {
             // devices & connectivity
             commands::list_devices,
             commands::refresh_devices,
+            commands::adb_pair,
             commands::adb_connect,
             commands::adb_disconnect,
             commands::adb_tcpip,
