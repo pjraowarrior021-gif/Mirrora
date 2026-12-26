@@ -270,6 +270,7 @@ h3 {
 /* Segmented tabs */
 .segmented {
   display: inline-flex;
+  flex-wrap: wrap;
   padding: 4px;
   border-radius: 12px;
   border: 1px solid var(--border);
@@ -460,6 +461,18 @@ code {
 
 .verify-card {
   padding: 20px;
+}
+
+.verifier-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.hash-output-row {
+  margin-bottom: 12px;
 }
 
 .code-row {

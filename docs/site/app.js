@@ -1,7 +1,11 @@
 (() => {
   const buttons = document.querySelectorAll(".seg-btn");
-  const windowsPanel = document.getElementById("panel-windows");
-  const androidPanel = document.getElementById("panel-android");
+  const panels = {
+    windows: document.getElementById("panel-windows"),
+    linux: document.getElementById("panel-linux"),
+    android: document.getElementById("panel-android"),
+    web: document.getElementById("panel-web"),
+  };
 
   buttons.forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -11,10 +15,9 @@
         b.classList.toggle("is-active", active);
         b.setAttribute("aria-selected", active ? "true" : "false");
       });
-      if (windowsPanel && androidPanel) {
-        windowsPanel.classList.toggle("is-hidden", target !== "windows");
-        androidPanel.classList.toggle("is-hidden", target !== "android");
-      }
+      Object.entries(panels).forEach(([key, el]) => {
+        if (el) el.classList.toggle("is-hidden", key !== target);
+      });
     });
   });
 
@@ -24,16 +27,60 @@
 
   if (copyBtn && cmdEl && statusEl) {
     copyBtn.addEventListener("click", async () => {
-      const text = cmdEl.textContent || "";
       try {
-        await navigator.clipboard.writeText(text);
+        await navigator.clipboard.writeText(cmdEl.textContent || "");
         copyBtn.textContent = "Copied";
         statusEl.textContent = "Verification command copied to clipboard.";
         setTimeout(() => {
           copyBtn.textContent = "Copy";
         }, 1800);
       } catch {
-        statusEl.textContent = "Clipboard access unavailable. Select and copy the command manually.";
+        statusEl.textContent = "Clipboard access unavailable. Select and copy manually.";
+      }
+    });
+  }
+
+  // Local in-browser SHA-256 verifier (Web Crypto API, zero uploads)
+  const fileInput = document.getElementById("hash-file-input");
+  const fileNameEl = document.getElementById("hash-file-name");
+  const hashRow = document.getElementById("hash-output-row");
+  const hashOut = document.getElementById("hash-output");
+  const copyHashBtn = document.getElementById("copy-hash-btn");
+
+  if (fileInput && fileNameEl && hashRow && hashOut) {
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      fileNameEl.textContent = `${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)`;
+      hashOut.textContent = "Computing SHA-256 locally...";
+      hashRow.classList.remove("is-hidden");
+      try {
+        const buf = await file.arrayBuffer();
+        const digest = await crypto.subtle.digest("SHA-256", buf);
+        const hex = Array.from(new Uint8Array(digest))
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+        hashOut.textContent = hex;
+        if (statusEl) {
+          statusEl.textContent = "Computed locally in your browser. Nothing was uploaded.";
+        }
+      } catch {
+        hashOut.textContent = "Could not compute SHA-256 in this browser.";
+      }
+    });
+  }
+
+  if (copyHashBtn && hashOut && statusEl) {
+    copyHashBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(hashOut.textContent || "");
+        copyHashBtn.textContent = "Copied";
+        statusEl.textContent = "SHA-256 digest copied to clipboard.";
+        setTimeout(() => {
+          copyHashBtn.textContent = "Copy Hash";
+        }, 1800);
+      } catch {
+        statusEl.textContent = "Clipboard access unavailable. Select and copy manually.";
       }
     });
   }

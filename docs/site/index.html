@@ -6,8 +6,8 @@
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#07080d" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'none';" />
-    <meta name="description" content="Download MIRRORA for Windows and connect your Android phone securely over local Wi-Fi or USB. TLS 1.3 pinned pairing, encrypted Vault, zero cloud dependency." />
-    <title>MIRRORA — Download & Installer Hub</title>
+    <meta name="description" content="Download MIRRORA for Windows, Linux, Android (APK), or use the browser companion hub. TLS 1.3 pinned pairing, encrypted Vault, zero cloud dependency." />
+    <title>MIRRORA — Windows, Linux, Android &amp; Web</title>
     <link rel="icon" type="image/png" href="assets/mirrora-icon.png" />
     <link rel="stylesheet" href="styles.css" />
   </head>
@@ -36,7 +36,7 @@
         <div class="hero-copy">
           <div class="eyebrow">
             <span class="dot"></span>
-            Open-source core · Local-first · Windows 10/11 &amp; Android
+            v0.1.0 · Windows · Linux · Android APK · Web
           </div>
           <h1>Your Devices.<br />One Connected Ecosystem.</h1>
           <p class="lead">
@@ -44,7 +44,7 @@
           </p>
           <div class="hero-actions">
             <a class="btn btn-primary" href="#downloads">
-              Get MIRRORA
+              Download v0.1.0
             </a>
             <a class="btn btn-secondary" href="https://github.com/pjraowarrior021-gif/mirrora" target="_blank" rel="noopener noreferrer">
               View Source on GitHub
@@ -60,16 +60,22 @@
 
       <section id="downloads" class="section container">
         <div class="section-head">
-          <h2>Choose Your Installer</h2>
-          <p>Download the desktop shell or prepare the Android companion connection. Both share the same local-only zero-trust model.</p>
+          <h2>Choose Your Platform</h2>
+          <p>Windows, Linux, Android APK, and the in-browser hub share the same local-first zero-trust model.</p>
         </div>
 
         <div class="segmented" role="tablist" aria-label="Platform selector">
           <button class="seg-btn is-active" type="button" role="tab" aria-selected="true" data-platform="windows">
-            Windows Desktop
+            Windows
+          </button>
+          <button class="seg-btn" type="button" role="tab" aria-selected="false" data-platform="linux">
+            Linux
           </button>
           <button class="seg-btn" type="button" role="tab" aria-selected="false" data-platform="android">
-            Android Phone
+            Android APK
+          </button>
+          <button class="seg-btn" type="button" role="tab" aria-selected="false" data-platform="web">
+            Website Version
           </button>
         </div>
 
@@ -77,23 +83,50 @@
           <article class="card platform-panel" id="panel-windows" role="tabpanel">
             <div class="card-top">
               <div>
-                <span class="pill pill-violet">Primary Platform</span>
+                <span class="pill pill-violet">Desktop · Primary</span>
                 <h3>MIRRORA for Windows 10 / 11</h3>
-                <p class="muted">Tauri 2 + Rust backend (x64). Lightweight native WebView2 shell built for everyday laptops.</p>
+                <p class="muted">Native Tauri 2 + Rust shell (x64) using WebView2. Built for lightweight laptops.</p>
               </div>
               <span class="version-tag">v0.1.0</span>
             </div>
 
             <ul class="spec-list">
-              <li><span>Format</span><strong>NSIS Installer (build from source) / GitHub Releases</strong></li>
+              <li><span>Installer</span><strong>MIRRORA_0.1.0_x64-setup.exe (NSIS)</strong></li>
               <li><span>Mirror Engine</span><strong>Upstream scrcpy (Apache-2.0) + ADB</strong></li>
-              <li><span>Encryption</span><strong>TLS 1.3 mTLS · AES-256-GCM Vault · Argon2id Lock</strong></li>
+              <li><span>Encryption</span><strong>TLS 1.3 mTLS · AES-256-GCM Vault · Argon2id</strong></li>
               <li><span>Network Scope</span><strong>Loopback &amp; local LAN only (no UPnP)</strong></li>
             </ul>
 
             <div class="card-actions">
-              <a class="btn btn-primary" href="https://github.com/pjraowarrior021-gif/mirrora/releases" target="_blank" rel="noopener noreferrer">
-                Open GitHub Releases
+              <a class="btn btn-primary" href="https://github.com/pjraowarrior021-gif/mirrora/releases/download/v0.1.0/MIRRORA_0.1.0_x64-setup.exe" target="_blank" rel="noopener noreferrer">
+                Download Windows Installer (.exe)
+              </a>
+              <a class="btn btn-secondary" href="https://github.com/pjraowarrior021-gif/mirrora/releases/tag/v0.1.0" target="_blank" rel="noopener noreferrer">
+                All Release Files
+              </a>
+            </div>
+          </article>
+
+          <article class="card platform-panel is-hidden" id="panel-linux" role="tabpanel">
+            <div class="card-top">
+              <div>
+                <span class="pill pill-blue">Desktop · Linux</span>
+                <h3>MIRRORA for Linux (x64)</h3>
+                <p class="muted">Universal AppImage and Debian/Ubuntu .deb package built with Tauri 2 + WebKitGTK 4.1.</p>
+              </div>
+              <span class="version-tag">v0.1.0</span>
+            </div>
+
+            <ul class="spec-list">
+              <li><span>Formats</span><strong>.AppImage (portable) &amp; .deb (Ubuntu/Debian)</strong></li>
+              <li><span>Secret Storage</span><strong>Linux Secret Service (libsecret)</strong></li>
+              <li><span>Mirror Engine</span><strong>Upstream scrcpy + ADB on PATH</strong></li>
+              <li><span>Network Scope</span><strong>Loopback &amp; local LAN only</strong></li>
+            </ul>
+
+            <div class="card-actions">
+              <a class="btn btn-primary" href="https://github.com/pjraowarrior021-gif/mirrora/releases/tag/v0.1.0" target="_blank" rel="noopener noreferrer">
+                Download Linux Builds (.AppImage / .deb)
               </a>
               <a class="btn btn-secondary" href="https://github.com/pjraowarrior021-gif/mirrora#development" target="_blank" rel="noopener noreferrer">
                 Build From Source
@@ -104,26 +137,53 @@
           <article class="card platform-panel is-hidden" id="panel-android" role="tabpanel">
             <div class="card-top">
               <div>
-                <span class="pill pill-blue">Phone Setup</span>
-                <h3>Connect Your Android Phone</h3>
-                <p class="muted">Use USB debugging or Android 11+ Wireless Debugging with MIRRORA Desktop today. No third-party store APK required.</p>
+                <span class="pill pill-violet">Mobile · Android</span>
+                <h3>MIRRORA Companion APK</h3>
+                <p class="muted">Lightweight Kotlin helper app showing your phone's local Wi-Fi IP with one-tap shortcuts to Developer options and About phone.</p>
               </div>
-              <span class="version-tag">Android 11+</span>
+              <span class="version-tag">v0.1.0</span>
             </div>
 
             <ol class="step-list">
-              <li>Enable <strong>Developer options</strong> on your Android phone (Settings → About phone → tap Build number 7 times).</li>
-              <li>Turn on <strong>USB debugging</strong> (recommended for lowest latency and physical isolation) or <strong>Wireless debugging</strong> on trusted home Wi-Fi.</li>
-              <li>Connect to your Windows PC running MIRRORA and approve the RSA prompt directly on your phone screen.</li>
-              <li>Grant only the permissions you want (screen viewing, remote input, file access, audio, or clipboard) inside MIRRORA Devices.</li>
+              <li>Install <strong>MIRRORA-0.1.0-android.apk</strong> (requests <strong>zero dangerous permissions</strong> and runs no background listeners).</li>
+              <li>Tap <strong>Open About phone</strong> and tap Build number 7 times to unlock Developer options.</li>
+              <li>Tap <strong>Open Developer options</strong> and enable <strong>USB debugging</strong> or <strong>Wireless debugging</strong>.</li>
+              <li>Copy your phone's local IP and connect from MIRRORA Desktop on Windows or Linux.</li>
             </ol>
 
             <div class="card-actions">
-              <a class="btn btn-primary" href="https://github.com/pjraowarrior021-gif/mirrora#core-workspaces" target="_blank" rel="noopener noreferrer">
-                View Supported Features
+              <a class="btn btn-primary" href="https://github.com/pjraowarrior021-gif/mirrora/releases/download/v0.1.0/MIRRORA-0.1.0-android.apk" target="_blank" rel="noopener noreferrer">
+                Download Android APK
               </a>
               <a class="btn btn-secondary" href="#verify">
-                Check Verification Guide
+                Verify SHA-256
+              </a>
+            </div>
+          </article>
+
+          <article class="card platform-panel is-hidden" id="panel-web" role="tabpanel">
+            <div class="card-top">
+              <div>
+                <span class="pill pill-ok">Browser · No Install</span>
+                <h3>MIRRORA Website Version</h3>
+                <p class="muted">Runs 100% locally in your browser with strict CSP, zero cookies, and zero uploads. Useful for quick setup, documentation, and local SHA-256 installer verification.</p>
+              </div>
+              <span class="version-tag">Web Hub</span>
+            </div>
+
+            <ul class="spec-list">
+              <li><span>Available in Browser</span><strong>Downloads, setup guide, live SHA-256 verifier</strong></li>
+              <li><span>Desktop App Required</span><strong>USB ADB, scrcpy video, TLS 1.3 LAN sockets</strong></li>
+              <li><span>Privacy</span><strong>Zero backend servers, zero tracking, zero uploads</strong></li>
+              <li><span>Offline Ready</span><strong>Static HTML/CSS/JS with local assets</strong></li>
+            </ul>
+
+            <div class="card-actions">
+              <a class="btn btn-primary" href="#verify">
+                Open Local SHA-256 Verifier
+              </a>
+              <a class="btn btn-secondary" href="https://github.com/pjraowarrior021-gif/mirrora" target="_blank" rel="noopener noreferrer">
+                Inspect Source Code
               </a>
             </div>
           </article>
@@ -172,8 +232,8 @@
               </tr>
               <tr>
                 <td>Google Play Protect</td>
-                <td><span class="pill pill-blue">No Sideload APK Yet</span></td>
-                <td>Core Android mirroring uses official Android USB/Wi-Fi debugging with upstream <code>scrcpy</code>. A signed Play-distributed companion app is planned separately.</td>
+                <td><span class="pill pill-warn">Pre-release APK</span></td>
+                <td>The companion APK is debug-signed for open-source testing and requests zero dangerous permissions. Play Protect may warn for non-Play installs until distributed via Google Play.</td>
               </tr>
               <tr>
                 <td>Tauri CSP &amp; Capabilities</td>
@@ -183,7 +243,7 @@
               <tr>
                 <td>Open-Source Transparency</td>
                 <td><span class="pill pill-ok">Public</span></td>
-                <td>Full Rust backend, React frontend, and automated security unit tests are publicly inspectable on GitHub.</td>
+                <td>Full Rust backend, React frontend, Kotlin companion, and GitHub Actions release builds are publicly inspectable.</td>
               </tr>
             </tbody>
           </table>
@@ -193,15 +253,25 @@
       <section id="verify" class="section container">
         <div class="section-head">
           <h2>Verify Before You Install</h2>
-          <p>Check the SHA-256 digest of any downloaded installer in PowerShell before running it.</p>
+          <p>Drop any downloaded <code>.exe</code>, <code>.AppImage</code>, <code>.deb</code>, or <code>.apk</code> below to compute its SHA-256 hash <strong>locally in your browser</strong> (nothing is uploaded), or use PowerShell.</p>
         </div>
 
         <div class="card verify-card">
+          <div class="verifier-box">
+            <label class="btn btn-primary btn-sm" for="hash-file-input">Select file to hash locally</label>
+            <input id="hash-file-input" type="file" hidden />
+            <span class="muted" id="hash-file-name">No file selected</span>
+          </div>
+          <div class="code-row hash-output-row is-hidden" id="hash-output-row">
+            <code id="hash-output"></code>
+            <button class="btn btn-secondary btn-sm" type="button" id="copy-hash-btn">Copy Hash</button>
+          </div>
+
           <div class="code-row">
             <code id="verify-cmd">Get-FileHash .\MIRRORA_0.1.0_x64-setup.exe -Algorithm SHA256</code>
             <button class="btn btn-secondary btn-sm" type="button" id="copy-cmd-btn">Copy</button>
           </div>
-          <p class="muted verify-note" id="copy-status" aria-live="polite">Compare the printed hash with the checksum attached to the corresponding GitHub Release.</p>
+          <p class="muted verify-note" id="copy-status" aria-live="polite">Compare the printed hash with <code>SHA256SUMS.txt</code> attached to the GitHub Release.</p>
         </div>
       </section>
     </main>
