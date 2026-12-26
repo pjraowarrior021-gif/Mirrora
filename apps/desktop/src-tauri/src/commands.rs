@@ -23,7 +23,7 @@ use mirrora_transfer::TransferRecord;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Manager, State};
 
 type AppStateHandle<'a> = State<'a, Arc<AppState>>;
 

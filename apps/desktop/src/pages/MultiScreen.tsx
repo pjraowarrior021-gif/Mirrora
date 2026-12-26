@@ -178,7 +178,7 @@ export default function MultiScreenPage() {
       pushToast({
         kind: res.errors.length ? "warning" : "success",
         title: `${space.name}: ${pluralize(res.started.length, "window")} started`,
-        message: res.errors.length ? `${res.errors.length} could not start — see the report on the page.` : "All requested mirror windows are running.",
+        message: res.errors.length ? `${res.errors.length} could not start. See the report on the page.` : "All requested mirror windows are running.",
       });
     } catch (err) {
       setRestoreReport({ space: space.name, started: 0, errors: [errorText(err)] });
@@ -262,7 +262,7 @@ export default function MultiScreenPage() {
           <EmptyState
             icon={LayoutGrid}
             title="No multi-screen spaces yet"
-            description="Create a space for the devices you use together — for example your phone and tablet on a grid. Restoring it opens one supervised mirror window per ready device."
+            description="Create a space for the devices you use together, such as your phone and tablet on a grid. Restoring it opens one supervised mirror window per ready device."
             action={
               <Button variant="primary" size="sm" onClick={openNew}>
                 <Plus />
@@ -386,7 +386,7 @@ export default function MultiScreenPage() {
                 {ws.id === space.id && spaceDevices.some((d) => d && !(d.online && d.trust === "trusted" && d.kind.startsWith("android"))) ? (
                   <HonestNote>
                     {readyCount} of {spaceDevices.length} devices are ready. Opening the space attempts each device separately and reports which
-                    ones could not start — it never skips the permission or trust check.
+                    ones could not start. It never skips the permission or trust check.
                   </HonestNote>
                 ) : null}
               </Card>

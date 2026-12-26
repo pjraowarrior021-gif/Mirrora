@@ -11,7 +11,6 @@ use mirrora_core::{new_id, now_ms, DeviceStatus, Permission, TrustState};
 use mirrora_transfer::engine::numbered_remote_candidate;
 use mirrora_transfer::vault::{self, VaultMeta};
 use mirrora_transfer::{TransferDirection, TransferEvent, TransferRecord, TransferSpec};
-use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -495,7 +494,7 @@ pub async fn vault_store(app: AppHandle, state: Arc<AppState>, local_path: Strin
     if meta.len() > MAX_VAULT_FILE_BYTES {
         return Err(coded("too_large", "Vault files are limited to 8 GB each."));
     }
-    let original_name = src
+    let _original_name = src
         .file_name()
         .map(|n| n.to_string_lossy().to_string())
         .ok_or_else(|| coded("invalid_arguments", "Invalid source filename."))?;

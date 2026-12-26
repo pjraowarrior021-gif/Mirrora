@@ -9,7 +9,6 @@ use mirrora_adb::scrcpy::{build_scrcpy_args, built_in_profiles, ScrcpyOptions, S
 use mirrora_core::{new_id, now_ms, DeviceStatus, Permission, Session, TrustState};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -641,7 +640,7 @@ pub fn list_spaces(state: &AppState) -> AppResult<Vec<Space>> {
     Ok(spaces)
 }
 
-pub fn save_space(app: &AppHandle, state: &AppState, mut space: Space) -> AppResult<Space> {
+pub fn save_space(_app: &AppHandle, state: &AppState, mut space: Space) -> AppResult<Space> {
     let name = space.name.trim().to_string();
     if name.is_empty() || name.chars().count() > 60 {
         return Err(coded("invalid_arguments", "Space name must be 1–60 characters."));

@@ -2,7 +2,7 @@ use crate::parse::*;
 use crate::{
     AdbDeviceSnapshot, AdbEntry, AdbError, AppInfo, MdnsService, RemoteEntry, RemoteStat, Result, resolve_tool,
 };
-use mirrora_core::{BatteryInfo, DeviceKind, Permission, ScreenInfo, StorageInfo};
+use mirrora_core::{BatteryInfo, DeviceKind, ScreenInfo, StorageInfo};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};

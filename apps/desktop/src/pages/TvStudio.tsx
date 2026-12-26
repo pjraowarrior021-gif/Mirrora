@@ -285,7 +285,7 @@ export default function TvStudioPage() {
         <Stat icon={Tv} label="Android TVs known" value={androidTvs.length} hint={androidTvs.filter((d) => d.online).length + " online"} />
         <Stat icon={CircleDot} label="Remotes ready" value={readyDevices.length} hint="Online, trusted, Remote input granted" tone={readyDevices.length ? "success" : "default"} />
         <Stat icon={VolumeX} label="Missing Remote input" value={gatedDevices.length} hint="Grant Remote input on the device panel" tone={gatedDevices.length ? "warning" : "default"} />
-        <Stat icon={Tv} label="mDNS services" value={mdns.length} hint="Discovery results only — not a cast session" />
+        <Stat icon={Tv} label="mDNS services" value={mdns.length} hint="Discovery results only, not a cast session" />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]">
@@ -306,7 +306,7 @@ export default function TvStudioPage() {
 
           {readyDevices.length === 0 ? (
             <Alert tone="warning" icon={TriangleExclamationPoint} title="No device can receive remote keys yet">
-              Remote keys need an online, trusted Android device with the <strong>Remote input</strong> permission. Grant it from the device panel — MIRRORA never grants it for you.
+              Remote keys need an online, trusted Android device with the <strong>Remote input</strong> permission. Grant it from the device panel; MIRRORA never grants it for you.
               {gatedDevices.length > 0 ? (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <Button size="xs" variant="secondary" onClick={() => openDevice(gatedDevices[0].id)}>
@@ -468,7 +468,7 @@ export default function TvStudioPage() {
             <CardHeader
               icon={Send}
               title="Open a URL on the device"
-              description="Sends an Android VIEW intent — the device decides which app opens the link or media."
+              description="Sends an Android VIEW intent. The device decides which app opens the link or media."
             />
             {!selected ? (
               <EmptyState
@@ -512,7 +512,7 @@ export default function TvStudioPage() {
                   </Button>
                 </div>
                 <HonestNote>
-                  This is not Google Cast, AirPlay or DLNA. Nothing is mirrored to the TV and the PC does not stream video — the TV’s own
+                  This is not Google Cast, AirPlay or DLNA. Nothing is mirrored to the TV and the PC does not stream video; the TV’s own
                   browser or media player fetches the URL directly and must support its format.
                 </HonestNote>
               </>

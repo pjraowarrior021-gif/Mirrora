@@ -12,7 +12,7 @@ use mirrora_automation::{
     evaluate_conditions, templates, Action, ConditionContext, Workflow, WorkflowEvent,
 };
 pub use mirrora_automation::EventKind;
-use mirrora_core::{new_id, now_ms, Permission, TrustState};
+use mirrora_core::{new_id, now_ms, TrustState};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use std::time::Duration;
