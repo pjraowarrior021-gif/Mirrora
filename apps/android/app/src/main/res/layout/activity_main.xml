@@ -1,457 +1,1267 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0E0F12"
-    android:orientation="vertical">
+    android:background="@color/bg">
 
-    <!-- Header -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="#14161B"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="20dp"
-        android:paddingVertical="14dp">
+        android:layout_height="match_parent"
+        android:orientation="vertical">
 
-        <TextView
-            android:layout_width="0dp"
+        <!-- Top Header -->
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:background="@color/bg_elev"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="18dp"
+            android:paddingVertical="14dp">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.06"
+                    android:text="MIRRORA"
+                    android:textColor="@color/fg"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/headerStatusPill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:background="@drawable/bg_pill"
+                    android:fontFamily="monospace"
+                    android:paddingHorizontal="10dp"
+                    android:paddingVertical="3dp"
+                    android:text="Offline"
+                    android:textColor="@color/fg_muted"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/headerLockBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:background="@drawable/bg_btn_secondary"
+                android:minWidth="0dp"
+                android:paddingHorizontal="12dp"
+                android:stateListAnimator="@null"
+                android:text="Lock"
+                android:textAllCaps="false"
+                android:textColor="@color/fg"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/line" />
+
+        <!-- Scrollable Main Body -->
+        <ScrollView
+            android:id="@+id/mainScroll"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
             android:layout_weight="1"
-            android:letterSpacing="0.04"
-            android:text="MIRRORA"
-            android:textColor="#ECEEF2"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+            android:clipToPadding="false"
+            android:fillViewport="true"
+            android:paddingBottom="16dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <!-- ===================== TAB 1: HOME ===================== -->
+                <LinearLayout
+                    android:id="@+id/tabHome"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <!-- Connection Status Card -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_card"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:letterSpacing="0.08"
+                                android:text="MIRRORA LINK STATUS"
+                                android:textColor="@color/fg_subtle"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/homeRttText"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="monospace"
+                                android:text="TLS 1.3"
+                                android:textColor="@color/primary_strong"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/homeConnectionTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="Not connected to a PC"
+                            android:textColor="@color/fg"
+                            android:textSize="18sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/homeConnectionDetail"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="Open the Link tab to discover your PC on Wi-Fi or scan its pairing QR code."
+                            android:textColor="@color/fg_muted"
+                            android:textSize="12.5sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/homeQuickConnectBtn"
+                                android:layout_width="0dp"
+                                android:layout_height="42dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_btn_primary"
+                                android:stateListAnimator="@null"
+                                android:text="Connect PC"
+                                android:textAllCaps="false"
+                                android:textColor="#FFFFFF"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/homeOpenShareBtn"
+                                android:layout_width="0dp"
+                                android:layout_height="42dp"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_btn_secondary"
+                                android:stateListAnimator="@null"
+                                android:text="Clipboard"
+                                android:textAllCaps="false"
+                                android:textColor="@color/fg"
+                                android:textSize="13sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Local Network & Telemetry Card -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_card"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.08"
+                            android:text="THIS ANDROID DEVICE"
+                            android:textColor="@color/fg_subtle"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/ipText"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:fontFamily="monospace"
+                            android:text="Checking Wi-Fi..."
+                            android:textColor="@color/fg"
+                            android:textSize="22sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/deviceText"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:textColor="@color/fg_muted"
+                            android:textSize="12.5sp" />
+
+                        <TextView
+                            android:id="@+id/telemetryText"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:fontFamily="monospace"
+                            android:textColor="@color/success"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/storageText"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:fontFamily="monospace"
+                            android:textColor="@color/fg_muted"
+                            android:textSize="11.5sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/copyIpBtn"
+                                android:layout_width="0dp"
+                                android:layout_height="40dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_btn_secondary"
+                                android:stateListAnimator="@null"
+                                android:text="Copy IP"
+                                android:textAllCaps="false"
+                                android:textColor="@color/fg"
+                                android:textSize="13sp" />
+
+                            <Button
+                                android:id="@+id/refreshBtn"
+                                android:layout_width="0dp"
+                                android:layout_height="40dp"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_btn_secondary"
+                                android:stateListAnimator="@null"
+                                android:text="Refresh"
+                                android:textAllCaps="false"
+                                android:textColor="@color/fg"
+                                android:textSize="13sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Mirror & Debugging Setup Card -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_card"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.08"
+                            android:text="MIRROR &amp; DEBUGGING SETUP"
+                            android:textColor="@color/fg_subtle"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:lineSpacingExtra="4dp"
+                            android:text="1. Open About phone and tap Build number 7 times.\n2. Open Developer options and enable USB debugging or Wireless debugging.\n3. Connect to MIRRORA Desktop via USB, Wi-Fi ADB, or TLS 1.3 Link."
+                            android:textColor="@color/fg_muted"
+                            android:textSize="12.5sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/devOptionsBtn"
+                                android:layout_width="0dp"
+                                android:layout_height="40dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_btn_secondary"
+                                android:stateListAnimator="@null"
+                                android:text="Developer options"
+                                android:textAllCaps="false"
+                                android:textColor="@color/fg"
+                                android:textSize="12.5sp" />
+
+                            <Button
+                                android:id="@+id/aboutPhoneBtn"
+                                android:layout_width="0dp"
+                                android:layout_height="40dp"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_btn_secondary"
+                                android:stateListAnimator="@null"
+                                android:text="About phone"
+                                android:textAllCaps="false"
+                                android:textColor="@color/fg"
+                                android:textSize="12.5sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- ===================== TAB 2: LINK ===================== -->
+                <LinearLayout
+                    android:id="@+id/tabLink"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <!-- Active Session Card (visible when connected) -->
+                    <LinearLayout
+                        android:id="@+id/activeSessionCard"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="12dp"
+                        android:background="@drawable/bg_card"
+                        android:orientation="vertical"
+                        android:padding="16dp"
+                        android:visibility="gone">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:letterSpacing="0.08"
+                                android:text="ACTIVE TLS 1.3 SESSION"
+                                android:textColor="@color/success"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/sessionRttBadge"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/bg_pill"
+                                android:fontFamily="monospace"
+                                android:paddingHorizontal="8dp"
+                                android:paddingVertical="2dp"
+                                android:text="— ms"
+                                android:textColor="@color/success"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/sessionPeerName"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="PC Name"
+                            android:textColor="@color/fg"
+                            android:textSize="17sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/sessionPeerDetail"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:fontFamily="monospace"
+                            android:textColor="@color/fg_muted"
+                            android:textSize="11.5sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/pingSessionBtn"
+                                android:layout_width="0dp"
+                                android:layout_height="40dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_btn_secondary"
+                                android:stateListAnimator="@null"
+                                android:text="Ping Latency"
+                                android:textAllCaps="false"
+                                android:textColor="@color/fg"
+                                android:textSize="13sp" />
+
+                            <Button
+                                android:id="@+id/disconnectSessionBtn"
+                                android:layout_width="0dp"
+                                android:layout_height="40dp"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_btn_danger"
+                                android:stateListAnimator="@null"
+                                android:text="Disconnect"
+                                android:textAllCaps="false"
+                                android:textColor="@color/danger"
+                                android:textSize="13sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Pair with Desktop Card -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_card"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.08"
+                            android:text="PAIR WITH MIRRORA DESKTOP"
+                            android:textColor="@color/fg_subtle"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="Scan the QR code from Desktop Connectivity (opens here automatically), paste the URI, or enter the 6-digit code manually."
+                            android:textColor="@color/fg_muted"
+                            android:textSize="12.5sp" />
+
+                        <EditText
+                            android:id="@+id/pairUriInput"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:background="@drawable/bg_input"
+                            android:fontFamily="monospace"
+                            android:hint="mirrora://pair?v=1&amp;..."
+                            android:inputType="textUri|textMultiLine"
+                            android:maxLines="3"
+                            android:padding="12dp"
+                            android:textColor="@color/fg"
+                            android:textColorHint="@color/fg_subtle"
+                            android:textSize="12sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/pairLinkBtn"
+                                android:layout_width="0dp"
+                                android:layout_height="42dp"
+                                android:layout_weight="1.4"
+                                android:background="@drawable/bg_btn_primary"
+                                android:stateListAnimator="@null"
+                                android:text="Pair via URI"
+                                android:textAllCaps="false"
+                                android:textColor="#FFFFFF"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/pasteUriBtn"
+                                android:layout_width="0dp"
+                                android:layout_height="42dp"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="0.8"
+                                android:background="@drawable/bg_btn_secondary"
+                                android:stateListAnimator="@null"
+                                android:text="Paste"
+                                android:textAllCaps="false"
+                                android:textColor="@color/fg"
+                                android:textSize="13sp" />
+                        </LinearLayout>
+
+                        <Button
+                            android:id="@+id/manualPairBtn"
+                            android:layout_width="match_parent"
+                            android:layout_height="40dp"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/bg_btn_secondary"
+                            android:stateListAnimator="@null"
+                            android:text="Manual 6-digit pairing…"
+                            android:textAllCaps="false"
+                            android:textColor="@color/fg"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/linkStatusText"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:text="Ready. Mutual TLS 1.3 with SHA-256 certificate pinning."
+                            android:textColor="@color/fg_muted"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <!-- LAN Discovery Card -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_card"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:letterSpacing="0.08"
+                                android:text="NEARBY PCS (LAN DISCOVERY)"
+                                android:textColor="@color/fg_subtle"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/discoverBtn"
+                                android:layout_width="wrap_content"
+                                android:layout_height="34dp"
+                                android:background="@drawable/bg_btn_secondary"
+                                android:minWidth="0dp"
+                                android:paddingHorizontal="12dp"
+                                android:stateListAnimator="@null"
+                                android:text="Scan Wi-Fi"
+                                android:textAllCaps="false"
+                                android:textColor="@color/fg"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/discoveryHintText"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="Discovery never grants trust; tap a found PC to pair with its 6-digit code."
+                            android:textColor="@color/fg_muted"
+                            android:textSize="12sp" />
+
+                        <LinearLayout
+                            android:id="@+id/discoveredPeersContainer"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="vertical" />
+                    </LinearLayout>
+
+                    <!-- Paired PCs Card -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_card"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.08"
+                            android:text="PAIRED PCS (PINNED)"
+                            android:textColor="@color/fg_subtle"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/noPairedPeersText"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="No paired PCs yet."
+                            android:textColor="@color/fg_muted"
+                            android:textSize="12.5sp" />
+
+                        <LinearLayout
+                            android:id="@+id/pairedPeersContainer"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="vertical" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- ===================== TAB 3: SHARE ===================== -->
+                <LinearLayout
+                    android:id="@+id/tabShare"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <!-- Received Clipboard Banner -->
+                    <LinearLayout
+                        android:id="@+id/receivedBannerCard"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="12dp"
+                        android:background="@drawable/bg_card"
+                        android:orientation="vertical"
+                        android:padding="14dp"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:id="@+id/receivedBannerMeta"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.06"
+                            android:text="RECEIVED FROM PC"
+                            android:textColor="@color/success"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/receivedBannerText"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:maxLines="4"
+                            android:textColor="@color/fg"
+                            android:textSize="13sp" />
+
+                        <Button
+                            android:id="@+id/copyReceivedBtn"
+                            android:layout_width="match_parent"
+                            android:layout_height="38dp"
+                            android:layout_marginTop="10dp"
+                            android:background="@drawable/bg_btn_secondary"
+                            android:stateListAnimator="@null"
+                            android:text="Copy to Android clipboard"
+                            android:textAllCaps="false"
+                            android:textColor="@color/fg"
+                            android:textSize="12.5sp" />
+                    </LinearLayout>
+
+                    <!-- Universal Clipboard Card -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_card"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.08"
+                            android:text="UNIVERSAL CLIPBOARD (OPT-IN)"
+                            android:textColor="@color/fg_subtle"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <CheckBox
+                            android:id="@+id/clipboardSyncToggle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:buttonTint="@color/primary"
+                            android:text="Enable clipboard exchange over Link"
+                            android:textColor="@color/fg"
+                            android:textSize="13sp" />
+
+                        <CheckBox
+                            android:id="@+id/clipboardAutoCopyToggle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:buttonTint="@color/primary"
+                            android:text="Auto-copy received text to Android clipboard"
+                            android:textColor="@color/fg_muted"
+                            android:textSize="12.5sp" />
+
+                        <EditText
+                            android:id="@+id/clipboardInput"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/bg_input"
+                            android:gravity="top"
+                            android:hint="Type or paste text to send to PC (max 64 KB)"
+                            android:inputType="textMultiLine"
+                            android:minLines="3"
+                            android:maxLines="6"
+                            android:padding="12dp"
+                            android:textColor="@color/fg"
+                            android:textColorHint="@color/fg_subtle"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/clipboardByteCount"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:fontFamily="monospace"
+                            android:gravity="end"
+                            android:text="0 / 65536 bytes"
+                            android:textColor="@color/fg_subtle"
+                            android:textSize="11sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/sendClipboardBtn"
+                                android:layout_width="0dp"
+                                android:layout_height="42dp"
+                                android:layout_weight="1.3"
+                                android:background="@drawable/bg_btn_primary"
+                                android:stateListAnimator="@null"
+                                android:text="Send to PC"
+                                android:textAllCaps="false"
+                                android:textColor="#FFFFFF"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/pasteFromPhoneBtn"
+                                android:layout_width="0dp"
+                                android:layout_height="42dp"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="0.9"
+                                android:background="@drawable/bg_btn_secondary"
+                                android:stateListAnimator="@null"
+                                android:text="Paste Phone"
+                                android:textAllCaps="false"
+                                android:textColor="@color/fg"
+                                android:textSize="12.5sp" />
+                        </LinearLayout>
+
+                        <Button
+                            android:id="@+id/copySnippetBtn"
+                            android:layout_width="match_parent"
+                            android:layout_height="38dp"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/bg_btn_secondary"
+                            android:stateListAnimator="@null"
+                            android:text="Save locally &amp; copy to phone"
+                            android:textAllCaps="false"
+                            android:textColor="@color/fg"
+                            android:textSize="12.5sp" />
+
+                        <TextView
+                            android:id="@+id/clipboardStatusText"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:textColor="@color/fg_muted"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <!-- Clipboard History (Encrypted) -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_card"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:letterSpacing="0.08"
+                                android:text="HISTORY (AES-256-GCM)"
+                                android:textColor="@color/fg_subtle"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/clearClipboardBtn"
+                                android:layout_width="wrap_content"
+                                android:layout_height="30dp"
+                                android:background="@drawable/bg_btn_secondary"
+                                android:minWidth="0dp"
+                                android:paddingHorizontal="10dp"
+                                android:stateListAnimator="@null"
+                                android:text="Clear"
+                                android:textAllCaps="false"
+                                android:textColor="@color/fg_muted"
+                                android:textSize="11.5sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/noClipboardHistoryText"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="No clipboard history yet."
+                            android:textColor="@color/fg_muted"
+                            android:textSize="12.5sp" />
+
+                        <LinearLayout
+                            android:id="@+id/clipboardHistoryContainer"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="vertical" />
+                    </LinearLayout>
+
+                    <!-- Files & Feature Parity Card -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_card"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.08"
+                            android:text="FILES &amp; DESKTOP PARITY"
+                            android:textColor="@color/fg_subtle"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:lineSpacingExtra="4dp"
+                            android:text="Two-way SHA-256 verified file transfers and the AES-256-GCM Vault run from MIRRORA Desktop over ADB so this companion requires zero storage permissions.\n\nDesktop-only: Mirroring (scrcpy), Multi-Screen, Recording, Audio Studio, TV Remote, Automation &amp; Dev Console."
+                            android:textColor="@color/fg_muted"
+                            android:textSize="12.5sp" />
+
+                        <Button
+                            android:id="@+id/openDownloadsBtn"
+                            android:layout_width="match_parent"
+                            android:layout_height="40dp"
+                            android:layout_marginTop="12dp"
+                            android:background="@drawable/bg_btn_secondary"
+                            android:stateListAnimator="@null"
+                            android:text="Open Downloads folder"
+                            android:textAllCaps="false"
+                            android:textColor="@color/fg"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- ===================== TAB 4: SECURITY ===================== -->
+                <LinearLayout
+                    android:id="@+id/tabSecurity"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <!-- Device Cryptographic Identity Card -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_card"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.08"
+                            android:text="DEVICE IDENTITY (ANDROID KEYSTORE)"
+                            android:textColor="@color/fg_subtle"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/identityNameText"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:textColor="@color/fg"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/identityFingerprintText"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:background="@drawable/bg_item"
+                            android:fontFamily="monospace"
+                            android:padding="10dp"
+                            android:textColor="@color/primary_strong"
+                            android:textSize="11sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/copyFingerprintBtn"
+                                android:layout_width="0dp"
+                                android:layout_height="38dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_btn_secondary"
+                                android:stateListAnimator="@null"
+                                android:text="Copy Fingerprint"
+                                android:textAllCaps="false"
+                                android:textColor="@color/fg"
+                                android:textSize="12sp" />
+
+                            <Button
+                                android:id="@+id/editDeviceNameBtn"
+                                android:layout_width="0dp"
+                                android:layout_height="38dp"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_btn_secondary"
+                                android:stateListAnimator="@null"
+                                android:text="Rename Device"
+                                android:textAllCaps="false"
+                                android:textColor="@color/fg"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <Button
+                            android:id="@+id/rotateIdentityBtn"
+                            android:layout_width="match_parent"
+                            android:layout_height="38dp"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/bg_btn_danger"
+                            android:stateListAnimator="@null"
+                            android:text="Rotate ECDSA P-256 Identity"
+                            android:textAllCaps="false"
+                            android:textColor="@color/danger"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <!-- Emergency Privacy Lock & Settings Card -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_card"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.08"
+                            android:text="PRIVACY LOCK &amp; SETTINGS"
+                            android:textColor="@color/fg_subtle"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/pinStatusText"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="Privacy Lock PIN: Not set"
+                            android:textColor="@color/fg_muted"
+                            android:textSize="12.5sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/setPinBtn"
+                                android:layout_width="0dp"
+                                android:layout_height="40dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_btn_secondary"
+                                android:stateListAnimator="@null"
+                                android:text="Set / Change PIN"
+                                android:textAllCaps="false"
+                                android:textColor="@color/fg"
+                                android:textSize="12.5sp" />
+
+                            <Button
+                                android:id="@+id/lockNowBtn"
+                                android:layout_width="0dp"
+                                android:layout_height="40dp"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_btn_danger"
+                                android:stateListAnimator="@null"
+                                android:text="Lock Now"
+                                android:textAllCaps="false"
+                                android:textColor="@color/danger"
+                                android:textSize="12.5sp" />
+                        </LinearLayout>
+
+                        <CheckBox
+                            android:id="@+id/autoReconnectToggle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:buttonTint="@color/primary"
+                            android:text="Auto-reconnect to last paired PC on launch"
+                            android:textColor="@color/fg_muted"
+                            android:textSize="12.5sp" />
+                    </LinearLayout>
+
+                    <!-- Security Posture Card -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_card"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.08"
+                            android:text="SECURITY POSTURE"
+                            android:textColor="@color/fg_subtle"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:lineSpacingExtra="5dp"
+                            android:text="• Transport: Mutual TLS 1.3 + ALPN mirrora-link/1\n• Pinning: Exact SHA-256 leaf cert verification\n• Network guard: LAN / loopback / link-local only\n• Storage: AES-256-GCM via Android Keystore\n• PIN hashing: PBKDF2-HMAC-SHA256 + lockout\n• Backup: Disabled (allowBackup=false)\n• Dangerous permissions: None requested\n• Cloud telemetry: None"
+                            android:textColor="@color/success"
+                            android:textSize="12.5sp" />
+
+                        <Button
+                            android:id="@+id/appInfoBtn"
+                            android:layout_width="match_parent"
+                            android:layout_height="40dp"
+                            android:layout_marginTop="12dp"
+                            android:background="@drawable/bg_btn_secondary"
+                            android:stateListAnimator="@null"
+                            android:text="Inspect App Permissions in Android"
+                            android:textAllCaps="false"
+                            android:textColor="@color/fg"
+                            android:textSize="12.5sp" />
+                    </LinearLayout>
+
+                    <!-- Audit Log Card -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_card"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:letterSpacing="0.08"
+                                android:text="AUDIT LOG"
+                                android:textColor="@color/fg_subtle"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/clearAuditBtn"
+                                android:layout_width="wrap_content"
+                                android:layout_height="30dp"
+                                android:background="@drawable/bg_btn_secondary"
+                                android:minWidth="0dp"
+                                android:paddingHorizontal="10dp"
+                                android:stateListAnimator="@null"
+                                android:text="Clear"
+                                android:textAllCaps="false"
+                                android:textColor="@color/fg_muted"
+                                android:textSize="11.5sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/auditLogContainer"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="vertical" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/line" />
+
+        <!-- Bottom Navigation Bar -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="58dp"
+            android:background="@color/bg_elev"
+            android:orientation="horizontal"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="6dp">
+
+            <Button
+                android:id="@+id/navHomeBtn"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@drawable/bg_btn_secondary"
+                android:stateListAnimator="@null"
+                android:text="Home"
+                android:textAllCaps="false"
+                android:textColor="@color/fg"
+                android:textSize="12.5sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/navLinkBtn"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1"
+                android:background="@android:color/transparent"
+                android:stateListAnimator="@null"
+                android:text="Link"
+                android:textAllCaps="false"
+                android:textColor="@color/fg_muted"
+                android:textSize="12.5sp" />
+
+            <Button
+                android:id="@+id/navShareBtn"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1"
+                android:background="@android:color/transparent"
+                android:stateListAnimator="@null"
+                android:text="Share"
+                android:textAllCaps="false"
+                android:textColor="@color/fg_muted"
+                android:textSize="12.5sp" />
+
+            <Button
+                android:id="@+id/navSecurityBtn"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1"
+                android:background="@android:color/transparent"
+                android:stateListAnimator="@null"
+                android:text="Security"
+                android:textAllCaps="false"
+                android:textColor="@color/fg_muted"
+                android:textSize="12.5sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Full-Screen Emergency Privacy Lock Overlay -->
+    <LinearLayout
+        android:id="@+id/privacyLockOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#F507080D"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="28dp"
+        android:visibility="gone">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="v0.1.0"
-            android:fontFamily="monospace"
-            android:textColor="#98A0AE"
-            android:textSize="12sp" />
-    </LinearLayout>
+            android:letterSpacing="0.1"
+            android:text="PRIVACY LOCK ACTIVE"
+            android:textColor="@color/danger"
+            android:textSize="13sp"
+            android:textStyle="bold" />
 
-    <!-- Scrollable content area -->
-    <ScrollView
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:fillViewport="true">
-
-        <LinearLayout
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="16dp">
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:text="MIRRORA Companion is locked.\nAll active Link sessions and clipboard sync were stopped."
+            android:textColor="@color/fg_muted"
+            android:textSize="13.5sp" />
 
-            <!-- TAB 1: HOME -->
-            <LinearLayout
-                android:id="@+id/tabHome"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical">
+        <EditText
+            android:id="@+id/unlockPinInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:background="@drawable/bg_input"
+            android:gravity="center"
+            android:hint="Enter PIN or passphrase"
+            android:inputType="textPassword"
+            android:padding="14dp"
+            android:textColor="@color/fg"
+            android:textColorHint="@color/fg_subtle"
+            android:textSize="15sp" />
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="#14161B"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:letterSpacing="0.08"
-                        android:text="LOCAL WI-FI ADDRESS"
-                        android:textColor="#98A0AE"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/ipText"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:fontFamily="monospace"
-                        android:text="Checking network..."
-                        android:textColor="#ECEEF2"
-                        android:textSize="22sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/deviceText"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:textColor="#98A0AE"
-                        android:textSize="12sp" />
-
-                    <TextView
-                        android:id="@+id/telemetryText"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:fontFamily="monospace"
-                        android:textColor="#34D399"
-                        android:textSize="12sp" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
-                        android:orientation="horizontal">
-
-                        <Button
-                            android:id="@+id/copyIpBtn"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:backgroundTint="#7C5CFF"
-                            android:text="Copy IP"
-                            android:textAllCaps="false"
-                            android:textColor="#FFFFFF" />
-
-                        <Button
-                            android:id="@+id/refreshBtn"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:layout_weight="1"
-                            android:backgroundTint="#252830"
-                            android:text="Refresh"
-                            android:textAllCaps="false"
-                            android:textColor="#ECEEF2" />
-                    </LinearLayout>
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:background="#14161B"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:letterSpacing="0.08"
-                        android:text="MIRROR SETUP"
-                        android:textColor="#98A0AE"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:lineSpacingExtra="3dp"
-                        android:text="1. Open About phone and tap Build number 7 times.\n2. Open Developer options and enable USB debugging or Wireless debugging.\n3. In MIRRORA Desktop, scan the QR code or connect via USB."
-                        android:textColor="#C5CBD6"
-                        android:textSize="13sp" />
-
-                    <Button
-                        android:id="@+id/devOptionsBtn"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:backgroundTint="#252830"
-                        android:text="Open Developer options"
-                        android:textAllCaps="false"
-                        android:textColor="#ECEEF2" />
-
-                    <Button
-                        android:id="@+id/aboutPhoneBtn"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:backgroundTint="#252830"
-                        android:text="Open About phone"
-                        android:textAllCaps="false"
-                        android:textColor="#ECEEF2" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <!-- TAB 2: LINK & CLIPBOARD -->
-            <LinearLayout
-                android:id="@+id/tabLink"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="#14161B"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:letterSpacing="0.08"
-                        android:text="MIRRORA LINK (TLS 1.3)"
-                        android:textColor="#98A0AE"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="Scan the QR code from MIRRORA Desktop using Google Lens or your camera, or paste the pairing URI below."
-                        android:textColor="#98A0AE"
-                        android:textSize="12.5sp" />
-
-                    <EditText
-                        android:id="@+id/pairUriInput"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:backgroundTint="#7C5CFF"
-                        android:fontFamily="monospace"
-                        android:hint="mirrora://pair?v=1&amp;..."
-                        android:inputType="textUri"
-                        android:maxLines="3"
-                        android:textColor="#ECEEF2"
-                        android:textColorHint="#6B7280"
-                        android:textSize="12sp" />
-
-                    <Button
-                        android:id="@+id/pairLinkBtn"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:backgroundTint="#7C5CFF"
-                        android:text="Pair over Pinned TLS 1.3"
-                        android:textAllCaps="false"
-                        android:textColor="#FFFFFF" />
-
-                    <TextView
-                        android:id="@+id/linkStatusText"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:text="Not paired yet."
-                        android:textColor="#98A0AE"
-                        android:textSize="12sp" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:background="#14161B"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:letterSpacing="0.08"
-                        android:text="CLIPBOARD SHARE (OPT-IN)"
-                        android:textColor="#98A0AE"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
-                    <EditText
-                        android:id="@+id/clipboardInput"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:backgroundTint="#7C5CFF"
-                        android:hint="Paste text to save locally or send"
-                        android:inputType="textMultiLine"
-                        android:maxLines="3"
-                        android:textColor="#ECEEF2"
-                        android:textColorHint="#6B7280"
-                        android:textSize="13sp" />
-
-                    <Button
-                        android:id="@+id/copySnippetBtn"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:backgroundTint="#252830"
-                        android:text="Copy to Android clipboard"
-                        android:textAllCaps="false"
-                        android:textColor="#ECEEF2" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <!-- TAB 3: FILES & TOOLS -->
-            <LinearLayout
-                android:id="@+id/tabFiles"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="#14161B"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:letterSpacing="0.08"
-                        android:text="FILES &amp; TRANSFERS"
-                        android:textColor="#98A0AE"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="Full two-way SHA-256 verified file transfers and the encrypted AES-256-GCM Vault run directly from MIRRORA Desktop over ADB so this app needs zero storage permissions."
-                        android:textColor="#C5CBD6"
-                        android:textSize="13sp" />
-
-                    <Button
-                        android:id="@+id/openDownloadsBtn"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:backgroundTint="#252830"
-                        android:text="Open Downloads folder"
-                        android:textAllCaps="false"
-                        android:textColor="#ECEEF2" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:background="#14161B"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:letterSpacing="0.08"
-                        android:text="DESKTOP FEATURE PARITY"
-                        android:textColor="#98A0AE"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:lineSpacingExtra="4dp"
-                        android:text="Mirroring &amp; Audio: controlled from PC (scrcpy)\nMulti-Screen &amp; Recording: PC desktop only\nAutomation &amp; Dev Console: PC desktop only\nClipboard &amp; TLS 1.3 Link: available in Link tab\nTV Remote: controlled from PC TV Studio"
-                        android:textColor="#98A0AE"
-                        android:textSize="12.5sp" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <!-- TAB 4: SECURITY -->
-            <LinearLayout
-                android:id="@+id/tabSecurity"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="#14161B"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:letterSpacing="0.08"
-                        android:text="SECURITY POSTURE"
-                        android:textColor="#98A0AE"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:lineSpacingExtra="6dp"
-                        android:text="Transport: TLS 1.3 with SHA-256 certificate pinning\nBackup: Disabled (allowBackup=false)\nDangerous permissions: None requested\nBackground listeners: None\nCloud telemetry: None"
-                        android:textColor="#34D399"
-                        android:textSize="13sp" />
-
-                    <Button
-                        android:id="@+id/appInfoBtn"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
-                        android:backgroundTint="#252830"
-                        android:text="Inspect App Permissions in Android"
-                        android:textAllCaps="false"
-                        android:textColor="#ECEEF2" />
-                </LinearLayout>
-            </LinearLayout>
-
-        </LinearLayout>
-    </ScrollView>
-
-    <!-- Bottom navigation bar matching simplified Windows sidebar -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:background="#14161B"
-        android:orientation="horizontal"
-        android:paddingHorizontal="6dp">
+        <TextView
+            android:id="@+id/unlockErrorText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:textColor="@color/danger"
+            android:textSize="12.5sp" />
 
         <Button
-            android:id="@+id/navHomeBtn"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:backgroundTint="#23262F"
-            android:text="Home"
+            android:id="@+id/unlockBtn"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_btn_primary"
+            android:stateListAnimator="@null"
+            android:text="Unlock MIRRORA"
             android:textAllCaps="false"
-            android:textColor="#ECEEF2"
-            android:textSize="12sp" />
-
-        <Button
-            android:id="@+id/navLinkBtn"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:backgroundTint="#14161B"
-            android:text="Link"
-            android:textAllCaps="false"
-            android:textColor="#98A0AE"
-            android:textSize="12sp" />
-
-        <Button
-            android:id="@+id/navFilesBtn"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:backgroundTint="#14161B"
-            android:text="Files"
-            android:textAllCaps="false"
-            android:textColor="#98A0AE"
-            android:textSize="12sp" />
-
-        <Button
-            android:id="@+id/navSecurityBtn"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:backgroundTint="#14161B"
-            android:text="Security"
-            android:textAllCaps="false"
-            android:textColor="#98A0AE"
-            android:textSize="12sp" />
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
+            android:textStyle="bold" />
     </LinearLayout>
-</LinearLayout>
+</FrameLayout>

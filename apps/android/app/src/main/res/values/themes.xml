@@ -1,8 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Mirrora" parent="Theme.AppCompat.NoActionBar">
-        <item name="android:windowBackground">#07080D</item>
-        <item name="android:statusBarColor">#07080D</item>
-        <item name="android:navigationBarColor">#07080D</item>
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg_elev</item>
+        <item name="android:navigationBarColor">@color/bg_elev</item>
+        <item name="android:textColor">@color/fg</item>
+        <item name="android:colorAccent">@color/primary</item>
+        <item name="colorAccent">@color/primary</item>
+        <item name="android:alertDialogTheme">@style/Theme.Mirrora.Dialog</item>
+    </style>
+
+    <style name="Theme.Mirrora.Dialog" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="android:background">@color/surface</item>
+        <item name="android:textColorPrimary">@color/fg</item>
+        <item name="android:textColorSecondary">@color/fg_muted</item>
+        <item name="colorAccent">@color/primary</item>
     </style>
 </resources>
