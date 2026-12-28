@@ -124,7 +124,7 @@ class MirroraLinkService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
+            .setSmallIcon(R.drawable.ic_stat_mirrora)
             .setContentTitle(title)
             .setContentText(text)
             .setOngoing(true)

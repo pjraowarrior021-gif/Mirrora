@@ -33,6 +33,9 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.text.SimpleDateFormat
@@ -1342,7 +1345,7 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
         val dm = resources.displayMetrics
         val s = sessionManager.currentSession
         return buildString {
-            appendLine("MIRRORA Android Companion v0.3.0")
+            appendLine("MIRRORA Android Companion v0.3.1")
             appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.BRAND})")
             appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
             appendLine("Screen: ${dm.widthPixels}x${dm.heightPixels} (${dm.densityDpi} dpi)")

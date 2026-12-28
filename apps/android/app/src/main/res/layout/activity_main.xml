@@ -5,6 +5,7 @@
     android:background="@color/bg">
 
     <LinearLayout
+        android:id="@+id/rootContent"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical">
@@ -25,6 +26,14 @@
                 android:layout_weight="1"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:layout_marginEnd="8dp"
+                    android:contentDescription="@string/app_name"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/ic_mirrora_mark" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -1530,7 +1539,7 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="6dp"
-                                android:text="MIRRORA Android Companion v0.3.0 · Local-first, TLS 1.3 mutual auth, zero cloud telemetry."
+                                android:text="MIRRORA Android Companion v0.3.1 · Local-first, TLS 1.3 mutual auth, zero cloud telemetry."
                                 android:textColor="@color/fg_muted"
                                 android:textSize="12sp" />
 
