@@ -73,7 +73,7 @@
         <service
             android:name=".ClipboardTileService"
             android:exported="true"
-            android:icon="@drawable/ic_mirrora_notify"
+            android:icon="@drawable/ic_stat_mirrora"
             android:label="Send clipboard"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>

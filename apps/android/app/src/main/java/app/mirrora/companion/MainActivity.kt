@@ -36,6 +36,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.widget.TextViewCompat
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.text.SimpleDateFormat
@@ -342,8 +343,8 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
         navSecurityBtn.setOnClickListener { selectTab("security") }
 
         // Header
-        findViewById<Button>(R.id.headerScanBtn).setOnClickListener { launchQrScanner() }
-        findViewById<Button>(R.id.headerLockBtn).setOnClickListener { lockApp() }
+        findViewById<View>(R.id.headerScanBtn).setOnClickListener { launchQrScanner() }
+        findViewById<View>(R.id.headerLockBtn).setOnClickListener { lockApp() }
 
         // Security sub-switcher
         subSecurityBtn.setOnClickListener { selectSecuritySub("security") }
@@ -593,7 +594,10 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
         for ((id, btn) in navs) {
             val active = id == tab
             btn.setBackgroundResource(if (active) R.drawable.bg_btn_secondary else android.R.color.transparent)
-            btn.setTextColor(ContextCompat.getColor(this, if (active) R.color.fg else R.color.fg_muted))
+            val color = ContextCompat.getColor(this, if (active) R.color.fg else R.color.fg_muted)
+            val iconColor = ContextCompat.getColor(this, if (active) R.color.primary_strong else R.color.fg_muted)
+            btn.setTextColor(color)
+            TextViewCompat.setCompoundDrawableTintList(btn, android.content.res.ColorStateList.valueOf(iconColor))
             btn.typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         }
     }
