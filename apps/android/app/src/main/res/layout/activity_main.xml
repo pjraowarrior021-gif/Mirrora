@@ -115,6 +115,17 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
 
+                    <!-- Hero Artwork Banner (Nano Banana 3) -->
+                    <ImageView
+                        android:layout_width="match_parent"
+                        android:layout_height="122dp"
+                        android:layout_marginBottom="12dp"
+                        android:background="@drawable/bg_card"
+                        android:clipToOutline="true"
+                        android:contentDescription="MIRRORA encrypted device sync"
+                        android:scaleType="centerCrop"
+                        android:src="@drawable/mirrora_hero_banner" />
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -342,10 +353,23 @@
                             android:textColor="@color/fg_muted"
                             android:textSize="12.5sp" />
 
+                        <Button
+                            android:id="@+id/wirelessDebugBtn"
+                            android:layout_width="match_parent"
+                            android:layout_height="42dp"
+                            android:layout_marginTop="12dp"
+                            android:background="@drawable/bg_btn_primary"
+                            android:stateListAnimator="@null"
+                            android:text="Open Wireless debugging"
+                            android:textAllCaps="false"
+                            android:textColor="#FFFFFF"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
+                            android:layout_marginTop="8dp"
                             android:orientation="horizontal">
 
                             <Button

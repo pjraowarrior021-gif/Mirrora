@@ -374,6 +374,9 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
             renderHyperOsStatus()
             toast("Status refreshed")
         }
+        findViewById<Button>(R.id.wirelessDebugBtn).setOnClickListener {
+            openWirelessDebugging()
+        }
         findViewById<Button>(R.id.devOptionsBtn).setOnClickListener {
             openSettingsIntent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
         }
@@ -1469,6 +1472,26 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
         val clip = cm.primaryClip ?: return null
         if (clip.itemCount == 0) return null
         return clip.getItemAt(0).coerceToText(this)?.toString()
+    }
+
+    private fun openWirelessDebugging() {
+        val candidates = listOf(
+            Intent("android.settings.WIFI_DEBUGGING_SETTINGS"),
+            Intent().apply {
+                setClassName("com.android.settings", "com.android.settings.SubSettings")
+                putExtra(":settings:show_fragment", "com.android.settings.development.WirelessDebuggingFragment")
+            },
+        )
+        for (intent in candidates) {
+            try {
+                startActivity(intent)
+                return
+            } catch (_: Exception) {
+                // Try next direct intent or fall back to Developer options.
+            }
+        }
+        openSettingsIntent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+        toast("Tap Wireless debugging inside Developer options")
     }
 
     private fun openSettingsIntent(action: String) {
