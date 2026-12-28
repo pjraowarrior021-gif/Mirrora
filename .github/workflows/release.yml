@@ -209,7 +209,7 @@ jobs:
           LINUX_APPIMAGE=$(ls release-assets/*.AppImage 2>/dev/null | head -n1 | xargs -r basename)
           LINUX_DEB=$(ls release-assets/*.deb 2>/dev/null | head -n1 | xargs -r basename)
           cat > release-notes.md <<EOF
-          MIRRORA ${TAG_NAME} (Windows, Linux & Android pre-release)
+          MIRRORA ${TAG_NAME} (Windows, Linux & Android)
 
           ## Downloads
           - **Windows (x64):** \`${WIN_FILE:-MIRRORA_${VER}_x64-setup.exe}\`
@@ -232,7 +232,7 @@ jobs:
           EOF
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" release-assets/* --clobber
-            gh release edit "$TAG_NAME" --notes-file release-notes.md --title "MIRRORA ${TAG_NAME}"
+            gh release edit "$TAG_NAME" --notes-file release-notes.md --title "MIRRORA ${TAG_NAME}" --prerelease=false --latest
           else
-            gh release create "$TAG_NAME" release-assets/* --title "MIRRORA ${TAG_NAME}" --notes-file release-notes.md --prerelease
+            gh release create "$TAG_NAME" release-assets/* --title "MIRRORA ${TAG_NAME}" --notes-file release-notes.md --latest
           fi
