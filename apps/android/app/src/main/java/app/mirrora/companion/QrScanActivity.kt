@@ -18,6 +18,9 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
@@ -68,7 +71,9 @@ class QrScanActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_qr_scan)
+        applySystemBarInsets()
 
         previewView = findViewById(R.id.qrPreviewView)
         statusText = findViewById(R.id.qrStatusText)
@@ -177,11 +182,26 @@ class QrScanActivity : AppCompatActivity() {
             val rowStride = plane.rowStride
 
             val raw = decodeYuv(data, rowStride, width, height) ?: return
+            val candidate = if (raw.contains("#mirrora://pair", ignoreCase = true)) {
+                raw.substringAfter("#")
+            } else {
+                raw
+            }
+            if (raw.startsWith("WIFI:T:ADB;", ignoreCase = true)) {
+                val now = System.currentTimeMillis()
+                if (now - lastRejectedAtMs > 1800L) {
+                    lastRejectedAtMs = now
+                    runOnUiThread {
+                        statusText.text = "That's the Wireless Debugging (ADB) QR code. Scan it in Android Settings → Developer options → Wireless debugging, or open the MIRRORA Link section on your PC for the Link QR."
+                    }
+                }
+                return
+            }
             try {
-                LinkProtocol.parsePairingUri(raw)
+                LinkProtocol.parsePairingUri(candidate)
                 if (handled.compareAndSet(false, true)) {
                     runOnUiThread {
-                        setResult(RESULT_OK, Intent().putExtra(EXTRA_PAIR_URI, raw))
+                        setResult(RESULT_OK, Intent().putExtra(EXTRA_PAIR_URI, candidate))
                         finish()
                     }
                 }
@@ -190,7 +210,7 @@ class QrScanActivity : AppCompatActivity() {
                 if (now - lastRejectedAtMs > 1800L) {
                     lastRejectedAtMs = now
                     runOnUiThread {
-                        statusText.text = "Not a valid MIRRORA QR: ${e.message}"
+                        statusText.text = "Not a valid MIRRORA Link QR: ${e.message}"
                     }
                 }
             }
@@ -199,6 +219,32 @@ class QrScanActivity : AppCompatActivity() {
         } finally {
             image.close()
         }
+    }
+
+    private fun applySystemBarInsets() {
+        val root = findViewById<View>(R.id.qrRoot)
+        val topBar = findViewById<View>(R.id.qrTopBar)
+        val bottomBar = findViewById<View>(R.id.qrBottomBar)
+
+        val tLeft = topBar.paddingLeft
+        val tTop = topBar.paddingTop
+        val tRight = topBar.paddingRight
+        val tBottom = topBar.paddingBottom
+
+        val bLeft = bottomBar.paddingLeft
+        val bTop = bottomBar.paddingTop
+        val bRight = bottomBar.paddingRight
+        val bBottom = bottomBar.paddingBottom
+
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+            )
+            topBar.setPadding(tLeft + bars.left, tTop + bars.top, tRight + bars.right, tBottom)
+            bottomBar.setPadding(bLeft + bars.left, bTop, bRight + bars.right, bBottom + bars.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(root)
     }
 
     private fun decodeYuv(data: ByteArray, rowStride: Int, width: Int, height: Int): String? {
