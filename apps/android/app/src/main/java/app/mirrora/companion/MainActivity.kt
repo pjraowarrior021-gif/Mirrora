@@ -1,11 +1,13 @@
 package app.mirrora.companion
 
+import android.Manifest
 import android.app.DownloadManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.BatteryManager
@@ -26,8 +28,10 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import java.net.Inet4Address
 import java.net.NetworkInterface
@@ -49,21 +53,28 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
 
     // Header
     private lateinit var headerStatusPill: TextView
-    private lateinit var headerLockBtn: Button
     private lateinit var mainScroll: ScrollView
 
-    // Tabs
-    private lateinit var tabHome: LinearLayout
+    // 5 Tabs
+    private lateinit var tabOverview: LinearLayout
+    private lateinit var tabDevices: LinearLayout
     private lateinit var tabLink: LinearLayout
-    private lateinit var tabShare: LinearLayout
+    private lateinit var tabClipboard: LinearLayout
     private lateinit var tabSecurity: LinearLayout
 
-    private lateinit var navHomeBtn: Button
+    private lateinit var navOverviewBtn: Button
+    private lateinit var navDevicesBtn: Button
     private lateinit var navLinkBtn: Button
-    private lateinit var navShareBtn: Button
+    private lateinit var navClipboardBtn: Button
     private lateinit var navSecurityBtn: Button
 
-    // Home views
+    // Sub-views inside Security tab
+    private lateinit var subSecurityBtn: Button
+    private lateinit var subSettingsBtn: Button
+    private lateinit var subViewSecurity: LinearLayout
+    private lateinit var subViewSettings: LinearLayout
+
+    // Overview views
     private lateinit var homeRttText: TextView
     private lateinit var homeConnectionTitle: TextView
     private lateinit var homeConnectionDetail: TextView
@@ -72,21 +83,29 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
     private lateinit var deviceText: TextView
     private lateinit var telemetryText: TextView
     private lateinit var storageText: TextView
+    private lateinit var overviewActivityContainer: LinearLayout
+
+    // Devices views
+    private lateinit var noPairedPeersText: TextView
+    private lateinit var pairedPeersContainer: LinearLayout
 
     // Link views
+    private lateinit var hyperOsWarningCard: LinearLayout
     private lateinit var activeSessionCard: LinearLayout
     private lateinit var sessionRttBadge: TextView
     private lateinit var sessionPeerName: TextView
     private lateinit var sessionPeerDetail: TextView
+    private lateinit var linkErrorCard: LinearLayout
+    private lateinit var linkErrorTitle: TextView
+    private lateinit var linkErrorDetail: TextView
+    private lateinit var linkErrorHint: TextView
     private lateinit var pairUriInput: EditText
     private lateinit var linkStatusText: TextView
     private lateinit var discoverBtn: Button
     private lateinit var discoveryHintText: TextView
     private lateinit var discoveredPeersContainer: LinearLayout
-    private lateinit var noPairedPeersText: TextView
-    private lateinit var pairedPeersContainer: LinearLayout
 
-    // Share views
+    // Clipboard views
     private lateinit var receivedBannerCard: LinearLayout
     private lateinit var receivedBannerMeta: TextView
     private lateinit var receivedBannerText: TextView
@@ -95,15 +114,23 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
     private lateinit var clipboardInput: EditText
     private lateinit var clipboardByteCount: TextView
     private lateinit var clipboardStatusText: TextView
+    private lateinit var clipboardSearchInput: EditText
     private lateinit var noClipboardHistoryText: TextView
     private lateinit var clipboardHistoryContainer: LinearLayout
 
-    // Security views
+    // Security & Settings views
     private lateinit var identityNameText: TextView
     private lateinit var identityFingerprintText: TextView
     private lateinit var pinStatusText: TextView
-    private lateinit var autoReconnectToggle: CheckBox
     private lateinit var auditLogContainer: LinearLayout
+    private lateinit var themeDarkBtn: Button
+    private lateinit var themeLightBtn: Button
+    private lateinit var autoReconnectToggle: CheckBox
+    private lateinit var keepAliveToggle: CheckBox
+    private lateinit var lowResourceToggle: CheckBox
+    private lateinit var reduceMotionToggle: CheckBox
+    private lateinit var auditRetentionBtn: Button
+    private lateinit var hyperOsBatteryStatusText: TextView
 
     // Privacy lock overlay
     private lateinit var privacyLockOverlay: LinearLayout
@@ -112,35 +139,78 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
 
     private var currentIp: String? = null
     private var lastReceivedText: String? = null
-    private var currentTab: String = "home"
+    private var currentTab: String = "overview"
+    private var clipboardQuery: String = ""
+
+    private val qrScannerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            val uri = result.data?.getStringExtra(QrScanActivity.EXTRA_PAIR_URI).orEmpty()
+            if (uri.isNotBlank()) {
+                selectTab("link")
+                pairUriInput.setText(uri)
+                attemptUriPairing(uri)
+            }
+        } else if (result.data?.getBooleanExtra(QrScanActivity.EXTRA_USE_MANUAL, false) == true) {
+            selectTab("link")
+            runLanDiscovery()
+            showManualPairDialog(null)
+        }
+    }
+
+    private val notifPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { /* Optional notification permission; service still operates safely */ }
+
+    private val exportAuditLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        try {
+            val json = store.exportAuditJson()
+            contentResolver.openOutputStream(uri)?.use { out ->
+                out.write(json.toByteArray(Charsets.UTF_8))
+            }
+            toast("Audit log exported")
+        } catch (e: Exception) {
+            toast("Export failed: ${e.message}")
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val storageKey = MirroraKeyStore.getOrCreateStorageKey()
+        store = LocalStore(this, storageKey)
+        applySavedTheme(recreateIfNeeded = false)
+
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        val storageKey = MirroraKeyStore.getOrCreateStorageKey()
-        store = LocalStore(this, storageKey)
         identity = MirroraKeyStore.getOrCreateIdentity()
         localDeviceId = store.getOrCreateDeviceId()
-        sessionManager = MirroraSessionManager(this)
+
+        MirroraLinkRuntime.init(this, store, identity)
+        sessionManager = MirroraLinkRuntime.sessionManager!!
+        MirroraLinkRuntime.setUiListener(this)
 
         bindViews()
         wireActions()
 
         renderIdentity()
-        renderToggles()
+        renderSettingsUi()
         refreshStatus()
         renderPairedPeers()
         renderClipboardHistory()
         renderAuditLog()
         renderSessionState()
         renderPrivacyLockOverlay()
+        renderHyperOsStatus()
 
         handleDeepLink(intent)
 
         // Opt-in auto-reconnect on launch if unlocked and a paired peer exists.
         if (!store.isPrivacyLocked && store.autoReconnectEnabled && !sessionManager.isConnected()) {
-            store.getPairedPeers().firstOrNull()?.let { peer ->
+            store.getPairedPeers().firstOrNull { it.autoReconnect }?.let { peer ->
                 connectToPeer(peer)
             }
         }
@@ -153,30 +223,52 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
 
     override fun onResume() {
         super.onResume()
+        MirroraLinkRuntime.setUiListener(this)
         refreshStatus()
+        renderSessionState()
+        renderHyperOsStatus()
         renderPrivacyLockOverlay()
     }
 
     override fun onDestroy() {
-        sessionManager.shutdown()
+        // Detach UI listener only; MirroraLinkService keeps the TLS 1.3 session alive.
+        MirroraLinkRuntime.setUiListener(null)
         discoveryExecutor.shutdownNow()
         super.onDestroy()
     }
 
+    private fun applySavedTheme(recreateIfNeeded: Boolean) {
+        val desired = if (store.themeMode == "light") {
+            AppCompatDelegate.MODE_NIGHT_NO
+        } else {
+            AppCompatDelegate.MODE_NIGHT_YES
+        }
+        if (AppCompatDelegate.getDefaultNightMode() != desired) {
+            AppCompatDelegate.setDefaultNightMode(desired)
+            if (recreateIfNeeded) recreate()
+        }
+    }
+
     private fun bindViews() {
         headerStatusPill = findViewById(R.id.headerStatusPill)
-        headerLockBtn = findViewById(R.id.headerLockBtn)
         mainScroll = findViewById(R.id.mainScroll)
 
-        tabHome = findViewById(R.id.tabHome)
+        tabOverview = findViewById(R.id.tabOverview)
+        tabDevices = findViewById(R.id.tabDevices)
         tabLink = findViewById(R.id.tabLink)
-        tabShare = findViewById(R.id.tabShare)
+        tabClipboard = findViewById(R.id.tabClipboard)
         tabSecurity = findViewById(R.id.tabSecurity)
 
-        navHomeBtn = findViewById(R.id.navHomeBtn)
+        navOverviewBtn = findViewById(R.id.navOverviewBtn)
+        navDevicesBtn = findViewById(R.id.navDevicesBtn)
         navLinkBtn = findViewById(R.id.navLinkBtn)
-        navShareBtn = findViewById(R.id.navShareBtn)
+        navClipboardBtn = findViewById(R.id.navClipboardBtn)
         navSecurityBtn = findViewById(R.id.navSecurityBtn)
+
+        subSecurityBtn = findViewById(R.id.subSecurityBtn)
+        subSettingsBtn = findViewById(R.id.subSettingsBtn)
+        subViewSecurity = findViewById(R.id.subViewSecurity)
+        subViewSettings = findViewById(R.id.subViewSettings)
 
         homeRttText = findViewById(R.id.homeRttText)
         homeConnectionTitle = findViewById(R.id.homeConnectionTitle)
@@ -186,18 +278,25 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
         deviceText = findViewById(R.id.deviceText)
         telemetryText = findViewById(R.id.telemetryText)
         storageText = findViewById(R.id.storageText)
+        overviewActivityContainer = findViewById(R.id.overviewActivityContainer)
 
+        noPairedPeersText = findViewById(R.id.noPairedPeersText)
+        pairedPeersContainer = findViewById(R.id.pairedPeersContainer)
+
+        hyperOsWarningCard = findViewById(R.id.hyperOsWarningCard)
         activeSessionCard = findViewById(R.id.activeSessionCard)
         sessionRttBadge = findViewById(R.id.sessionRttBadge)
         sessionPeerName = findViewById(R.id.sessionPeerName)
         sessionPeerDetail = findViewById(R.id.sessionPeerDetail)
+        linkErrorCard = findViewById(R.id.linkErrorCard)
+        linkErrorTitle = findViewById(R.id.linkErrorTitle)
+        linkErrorDetail = findViewById(R.id.linkErrorDetail)
+        linkErrorHint = findViewById(R.id.linkErrorHint)
         pairUriInput = findViewById(R.id.pairUriInput)
         linkStatusText = findViewById(R.id.linkStatusText)
         discoverBtn = findViewById(R.id.discoverBtn)
         discoveryHintText = findViewById(R.id.discoveryHintText)
         discoveredPeersContainer = findViewById(R.id.discoveredPeersContainer)
-        noPairedPeersText = findViewById(R.id.noPairedPeersText)
-        pairedPeersContainer = findViewById(R.id.pairedPeersContainer)
 
         receivedBannerCard = findViewById(R.id.receivedBannerCard)
         receivedBannerMeta = findViewById(R.id.receivedBannerMeta)
@@ -207,14 +306,22 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
         clipboardInput = findViewById(R.id.clipboardInput)
         clipboardByteCount = findViewById(R.id.clipboardByteCount)
         clipboardStatusText = findViewById(R.id.clipboardStatusText)
+        clipboardSearchInput = findViewById(R.id.clipboardSearchInput)
         noClipboardHistoryText = findViewById(R.id.noClipboardHistoryText)
         clipboardHistoryContainer = findViewById(R.id.clipboardHistoryContainer)
 
         identityNameText = findViewById(R.id.identityNameText)
         identityFingerprintText = findViewById(R.id.identityFingerprintText)
         pinStatusText = findViewById(R.id.pinStatusText)
-        autoReconnectToggle = findViewById(R.id.autoReconnectToggle)
         auditLogContainer = findViewById(R.id.auditLogContainer)
+        themeDarkBtn = findViewById(R.id.themeDarkBtn)
+        themeLightBtn = findViewById(R.id.themeLightBtn)
+        autoReconnectToggle = findViewById(R.id.autoReconnectToggle)
+        keepAliveToggle = findViewById(R.id.keepAliveToggle)
+        lowResourceToggle = findViewById(R.id.lowResourceToggle)
+        reduceMotionToggle = findViewById(R.id.reduceMotionToggle)
+        auditRetentionBtn = findViewById(R.id.auditRetentionBtn)
+        hyperOsBatteryStatusText = findViewById(R.id.hyperOsBatteryStatusText)
 
         privacyLockOverlay = findViewById(R.id.privacyLockOverlay)
         unlockPinInput = findViewById(R.id.unlockPinInput)
@@ -222,16 +329,22 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
     }
 
     private fun wireActions() {
-        // Bottom nav
-        navHomeBtn.setOnClickListener { selectTab("home") }
+        // 5-tab bottom navigation
+        navOverviewBtn.setOnClickListener { selectTab("overview") }
+        navDevicesBtn.setOnClickListener { selectTab("devices") }
         navLinkBtn.setOnClickListener { selectTab("link") }
-        navShareBtn.setOnClickListener { selectTab("share") }
+        navClipboardBtn.setOnClickListener { selectTab("clipboard") }
         navSecurityBtn.setOnClickListener { selectTab("security") }
 
-        // Header lock
-        headerLockBtn.setOnClickListener { lockApp() }
+        // Header
+        findViewById<Button>(R.id.headerScanBtn).setOnClickListener { launchQrScanner() }
+        findViewById<Button>(R.id.headerLockBtn).setOnClickListener { lockApp() }
 
-        // Home tab
+        // Security sub-switcher
+        subSecurityBtn.setOnClickListener { selectSecuritySub("security") }
+        subSettingsBtn.setOnClickListener { selectSecuritySub("settings") }
+
+        // Overview
         homeQuickConnectBtn.setOnClickListener {
             if (sessionManager.isConnected()) {
                 selectTab("link")
@@ -241,21 +354,18 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
                     selectTab("link")
                     connectToPeer(last)
                 } else {
-                    selectTab("link")
+                    launchQrScanner()
                 }
             }
         }
-        findViewById<Button>(R.id.homeOpenShareBtn).setOnClickListener { selectTab("share") }
+        findViewById<Button>(R.id.homeOpenShareBtn).setOnClickListener { selectTab("clipboard") }
         findViewById<Button>(R.id.copyIpBtn).setOnClickListener {
             val ip = currentIp
-            if (ip == null) {
-                toast("No local Wi-Fi IP detected.")
-            } else {
-                copyToClipboard("MIRRORA IP", ip, "Copied $ip")
-            }
+            if (ip == null) toast("No local Wi-Fi IP detected.") else copyToClipboard("MIRRORA IP", ip, "Copied $ip")
         }
         findViewById<Button>(R.id.refreshBtn).setOnClickListener {
             refreshStatus()
+            renderHyperOsStatus()
             toast("Status refreshed")
         }
         findViewById<Button>(R.id.devOptionsBtn).setOnClickListener {
@@ -265,7 +375,18 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
             openSettingsIntent(Settings.ACTION_DEVICE_INFO_SETTINGS)
         }
 
-        // Link tab
+        // Devices
+        findViewById<Button>(R.id.devicesAddBtn).setOnClickListener {
+            selectTab("link")
+            launchQrScanner()
+        }
+
+        // Link (Connectivity)
+        findViewById<Button>(R.id.hyperOsOpenGuideBtn).setOnClickListener {
+            selectTab("security")
+            selectSecuritySub("settings")
+        }
+        findViewById<Button>(R.id.scanQrPrimaryBtn).setOnClickListener { launchQrScanner() }
         findViewById<Button>(R.id.pingSessionBtn).setOnClickListener {
             if (sessionManager.isConnected()) {
                 sessionManager.sendPing()
@@ -273,27 +394,24 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
             }
         }
         findViewById<Button>(R.id.disconnectSessionBtn).setOnClickListener {
-            sessionManager.disconnect("Closed by user on Android.")
+            MirroraLinkRuntime.manualDisconnect("Closed by user on Android.")
             store.logAudit("link", "info", "Session closed", "Disconnected from PC manually.")
             renderAuditLog()
+            renderSessionState()
         }
         findViewById<Button>(R.id.pairLinkBtn).setOnClickListener {
             attemptUriPairing(pairUriInput.text?.toString().orEmpty())
         }
         findViewById<Button>(R.id.pasteUriBtn).setOnClickListener {
             val text = readFromClipboard()
-            if (text.isNullOrBlank()) {
-                toast("Clipboard is empty.")
-            } else {
-                pairUriInput.setText(text.trim())
-            }
+            if (text.isNullOrBlank()) toast("Clipboard is empty.") else pairUriInput.setText(text.trim())
         }
         findViewById<Button>(R.id.manualPairBtn).setOnClickListener {
             showManualPairDialog(null)
         }
         discoverBtn.setOnClickListener { runLanDiscovery() }
 
-        // Share tab
+        // Clipboard
         clipboardSyncToggle.setOnCheckedChangeListener { _, checked ->
             store.clipboardSyncEnabled = checked
             store.logAudit("clipboard", "info", if (checked) "Clipboard sync enabled" else "Clipboard sync disabled", "Global opt-in toggle changed.")
@@ -312,20 +430,21 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
                 clipboardByteCount.setTextColor(ContextCompat.getColor(this@MainActivity, color))
             }
         })
-        findViewById<Button>(R.id.copyReceivedBtn).setOnClickListener {
-            val txt = lastReceivedText
-            if (!txt.isNullOrEmpty()) {
-                copyToClipboard("MIRRORA", txt, "Copied received text")
+        clipboardSearchInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                clipboardQuery = s?.toString().orEmpty().trim()
+                renderClipboardHistory()
             }
+        })
+        findViewById<Button>(R.id.copyReceivedBtn).setOnClickListener {
+            lastReceivedText?.takeIf { it.isNotEmpty() }?.let { copyToClipboard("MIRRORA", it, "Copied received text") }
         }
         findViewById<Button>(R.id.sendClipboardBtn).setOnClickListener { sendClipboardText() }
         findViewById<Button>(R.id.pasteFromPhoneBtn).setOnClickListener {
             val text = readFromClipboard()
-            if (text.isNullOrBlank()) {
-                toast("Android clipboard is empty.")
-            } else {
-                clipboardInput.setText(text)
-            }
+            if (text.isNullOrBlank()) toast("Android clipboard is empty.") else clipboardInput.setText(text)
         }
         findViewById<Button>(R.id.copySnippetBtn).setOnClickListener {
             val text = clipboardInput.text?.toString().orEmpty()
@@ -361,30 +480,17 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
             }
         }
 
-        // Security tab
+        // Security Center
         findViewById<Button>(R.id.copyFingerprintBtn).setOnClickListener {
-            copyToClipboard(
-                "MIRRORA Fingerprint",
-                LinkProtocol.formatFingerprint(identity.fingerprintHex),
-                "Copied SHA-256 fingerprint",
-            )
+            copyToClipboard("MIRRORA Fingerprint", LinkProtocol.formatFingerprint(identity.fingerprintHex), "Copied SHA-256 fingerprint")
         }
         findViewById<Button>(R.id.editDeviceNameBtn).setOnClickListener { showRenameDeviceDialog() }
         findViewById<Button>(R.id.rotateIdentityBtn).setOnClickListener { showRotateIdentityDialog() }
         findViewById<Button>(R.id.setPinBtn).setOnClickListener { showSetPinDialog() }
         findViewById<Button>(R.id.lockNowBtn).setOnClickListener { lockApp() }
-        autoReconnectToggle.setOnCheckedChangeListener { _, checked ->
-            store.autoReconnectEnabled = checked
-        }
-        findViewById<Button>(R.id.appInfoBtn).setOnClickListener {
-            try {
-                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                    data = Uri.fromParts("package", packageName, null)
-                }
-                startActivity(intent)
-            } catch (_: Exception) {
-                openSettingsIntent(Settings.ACTION_SETTINGS)
-            }
+        findViewById<Button>(R.id.appInfoBtn).setOnClickListener { HyperOsHelper.openAppDetails(this) }
+        findViewById<Button>(R.id.exportAuditBtn).setOnClickListener {
+            exportAuditLauncher.launch("mirrora-android-audit.json")
         }
         findViewById<Button>(R.id.clearAuditBtn).setOnClickListener {
             store.clearAuditLog()
@@ -392,22 +498,91 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
             toast("Audit log cleared")
         }
 
+        // Settings & HyperOS
+        themeDarkBtn.setOnClickListener {
+            store.themeMode = "dark"
+            applySavedTheme(recreateIfNeeded = true)
+        }
+        themeLightBtn.setOnClickListener {
+            store.themeMode = "light"
+            applySavedTheme(recreateIfNeeded = true)
+        }
+        autoReconnectToggle.setOnCheckedChangeListener { _, checked ->
+            store.autoReconnectEnabled = checked
+        }
+        keepAliveToggle.setOnCheckedChangeListener { _, checked ->
+            store.keepAliveInBackground = checked
+            if (checked) {
+                maybeRequestNotificationPermission()
+            } else {
+                MirroraLinkService.stop(this)
+            }
+        }
+        lowResourceToggle.setOnCheckedChangeListener { _, checked ->
+            store.lowResourceMode = checked
+        }
+        reduceMotionToggle.setOnCheckedChangeListener { _, checked ->
+            store.reduceMotion = checked
+        }
+        auditRetentionBtn.setOnClickListener {
+            val options = arrayOf("7 days", "30 days", "90 days", "365 days")
+            val values = intArrayOf(7, 30, 90, 365)
+            AlertDialog.Builder(this)
+                .setTitle("Audit log retention")
+                .setItems(options) { _, idx ->
+                    store.auditRetentionDays = values[idx]
+                    renderSettingsUi()
+                    renderAuditLog()
+                }
+                .show()
+        }
+        findViewById<Button>(R.id.hyperOsAutostartBtn).setOnClickListener {
+            HyperOsHelper.openAutostartSettings(this)
+        }
+        findViewById<Button>(R.id.hyperOsBatteryBtn).setOnClickListener {
+            HyperOsHelper.openBatterySettings(this)
+        }
+        findViewById<Button>(R.id.hyperOsAppInfoBtn).setOnClickListener {
+            HyperOsHelper.openAppDetails(this)
+        }
+        findViewById<Button>(R.id.copyDiagnosticsBtn).setOnClickListener {
+            copyToClipboard("MIRRORA Diagnostics", buildDiagnosticsReport(), "Copied diagnostics snapshot")
+        }
+
         // Privacy lock overlay
         findViewById<Button>(R.id.unlockBtn).setOnClickListener { attemptUnlock() }
     }
 
+    private fun launchQrScanner() {
+        if (store.isPrivacyLocked) {
+            toast("Unlock MIRRORA before pairing.")
+            return
+        }
+        qrScannerLauncher.launch(Intent(this, QrScanActivity::class.java))
+    }
+
+    private fun maybeRequestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
     private fun selectTab(tab: String) {
         currentTab = tab
-        tabHome.visibility = if (tab == "home") View.VISIBLE else View.GONE
+        tabOverview.visibility = if (tab == "overview") View.VISIBLE else View.GONE
+        tabDevices.visibility = if (tab == "devices") View.VISIBLE else View.GONE
         tabLink.visibility = if (tab == "link") View.VISIBLE else View.GONE
-        tabShare.visibility = if (tab == "share") View.VISIBLE else View.GONE
+        tabClipboard.visibility = if (tab == "clipboard") View.VISIBLE else View.GONE
         tabSecurity.visibility = if (tab == "security") View.VISIBLE else View.GONE
         mainScroll.scrollTo(0, 0)
 
         val navs = listOf(
-            "home" to navHomeBtn,
+            "overview" to navOverviewBtn,
+            "devices" to navDevicesBtn,
             "link" to navLinkBtn,
-            "share" to navShareBtn,
+            "clipboard" to navClipboardBtn,
             "security" to navSecurityBtn,
         )
         for ((id, btn) in navs) {
@@ -416,6 +591,20 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
             btn.setTextColor(ContextCompat.getColor(this, if (active) R.color.fg else R.color.fg_muted))
             btn.typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         }
+    }
+
+    private fun selectSecuritySub(sub: String) {
+        val isSec = sub == "security"
+        subViewSecurity.visibility = if (isSec) View.VISIBLE else View.GONE
+        subViewSettings.visibility = if (isSec) View.GONE else View.VISIBLE
+
+        subSecurityBtn.setBackgroundResource(if (isSec) R.drawable.bg_btn_secondary else android.R.color.transparent)
+        subSecurityBtn.setTextColor(ContextCompat.getColor(this, if (isSec) R.color.fg else R.color.fg_muted))
+        subSecurityBtn.typeface = if (isSec) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+
+        subSettingsBtn.setBackgroundResource(if (!isSec) R.drawable.bg_btn_secondary else android.R.color.transparent)
+        subSettingsBtn.setTextColor(ContextCompat.getColor(this, if (!isSec) R.color.fg else R.color.fg_muted))
+        subSettingsBtn.typeface = if (!isSec) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
     }
 
     private fun handleDeepLink(intent: Intent?) {
@@ -432,21 +621,36 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
         }
     }
 
+    private fun clearLinkError() {
+        linkErrorCard.visibility = View.GONE
+    }
+
+    private fun showLinkError(rawMessage: String, targetHost: String? = MirroraLinkRuntime.lastTargetHost, targetPort: Int = MirroraLinkRuntime.lastTargetPort) {
+        val friendly = LinkErrorClassifier.classify(rawMessage, currentIp ?: findLocalIpv4(), targetHost, targetPort)
+        linkErrorCard.visibility = View.VISIBLE
+        linkErrorTitle.text = friendly.title
+        linkErrorDetail.text = friendly.detail
+        linkErrorHint.text = friendly.actionHint
+        linkStatusText.text = friendly.title
+        linkStatusText.setTextColor(ContextCompat.getColor(this, R.color.danger))
+    }
+
     private fun attemptUriPairing(rawUri: String) {
+        clearLinkError()
         val payload = try {
             LinkProtocol.parsePairingUri(rawUri)
         } catch (e: Exception) {
-            linkStatusText.text = "Invalid URI: ${e.message}"
-            linkStatusText.setTextColor(ContextCompat.getColor(this, R.color.danger))
+            showLinkError("Invalid pairing URI: ${e.message}")
             return
         }
         if (!LinkProtocol.isLocalHostOrIpLiteral(payload.host)) {
-            linkStatusText.text = "Blocked non-local host: MIRRORA Link only pairs on local Wi-Fi."
-            linkStatusText.setTextColor(ContextCompat.getColor(this, R.color.danger))
+            showLinkError("Blocked non-local address: ${payload.host}", payload.host, payload.port)
             store.logAudit("security", "warning", "Non-LAN pairing blocked", "Refused host ${payload.host}")
             renderAuditLog()
             return
         }
+        if (store.keepAliveInBackground) maybeRequestNotificationPermission()
+        MirroraLinkRuntime.markManualPairing(payload.host, payload.port)
         linkStatusText.setTextColor(ContextCompat.getColor(this, R.color.fg_muted))
         sessionManager.pairAndConnect(
             host = payload.host,
@@ -508,7 +712,7 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
                 val code = codeInput.text.toString().trim()
                 val fpRaw = fpInput.text.toString().trim()
                 if (code.length != 6 || !code.all { it in '0'..'9' }) {
-                    toast("Pairing code must be exactly 6 digits.")
+                    showLinkError("Incorrect pairing code: must be exactly 6 digits.", host, port)
                     return@setPositiveButton
                 }
                 val expectedFp = if (fpRaw.isEmpty()) {
@@ -519,6 +723,9 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
                         return@setPositiveButton
                     }
                 }
+                clearLinkError()
+                if (store.keepAliveInBackground) maybeRequestNotificationPermission()
+                MirroraLinkRuntime.markManualPairing(host, port)
                 linkStatusText.setTextColor(ContextCompat.getColor(this, R.color.fg_muted))
                 sessionManager.pairAndConnect(
                     host = host,
@@ -542,6 +749,9 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
             toast("Unlock MIRRORA first.")
             return
         }
+        clearLinkError()
+        if (store.keepAliveInBackground) maybeRequestNotificationPermission()
+        MirroraLinkRuntime.markManualConnect(peer)
         linkStatusText.setTextColor(ContextCompat.getColor(this, R.color.fg_muted))
         sessionManager.connectPinned(
             peer = peer,
@@ -573,19 +783,19 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
                 discoverBtn.isEnabled = true
                 discoverBtn.text = "Scan Wi-Fi"
                 if (peers.isEmpty()) {
-                    discoveryHintText.text = "No PCs answered. Ensure Link listener is started on Desktop and both devices share the same Wi-Fi."
+                    discoveryHintText.text = "No PCs answered. Confirm: (1) Link listener is started on Windows, (2) same Wi-Fi (not Guest), (3) Windows Firewall allows UDP ${LinkProtocol.DISCOVERY_PORT}."
                     return@runOnUiThread
                 }
-                discoveryHintText.text = "Found ${peers.size} PC(s). Tap one to pair with its 6-digit code:"
+                discoveryHintText.text = "Found ${peers.size} PC(s). Tap one to enter its 6-digit pairing code:"
                 for (peer in peers) {
                     val row = LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
                         setBackgroundResource(R.drawable.bg_item)
-                        setPadding(32, 24, 32, 24)
+                        setPadding(30, 22, 30, 22)
                         layoutParams = LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ).apply { bottomMargin = 16 }
+                        ).apply { bottomMargin = 14 }
                         setOnClickListener { showManualPairDialog(peer) }
                     }
                     row.addView(
@@ -626,6 +836,12 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
             clipboardStatusText.setTextColor(ContextCompat.getColor(this, R.color.warning))
             return
         }
+        val peer = store.getPairedPeers().firstOrNull { it.deviceId == session.peerDeviceId }
+        if (peer != null && !peer.clipboardSync) {
+            clipboardStatusText.text = "Clipboard sync is turned off for ${peer.displayName()} in Devices."
+            clipboardStatusText.setTextColor(ContextCompat.getColor(this, R.color.warning))
+            return
+        }
         val text = clipboardInput.text?.toString().orEmpty()
         try {
             LinkProtocol.validateClipboardText(text)
@@ -648,7 +864,7 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
     }
 
     private fun lockApp() {
-        sessionManager.disconnect("Emergency Privacy Lock activated.")
+        MirroraLinkRuntime.manualDisconnect("Emergency Privacy Lock activated.")
         store.isPrivacyLocked = true
         store.logAudit("security", "warning", "Privacy Lock activated", "Stopped Link sessions and locked app.")
         renderAuditLog()
@@ -692,7 +908,7 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
 
     private fun showSetPinDialog() {
         val input = EditText(this).apply {
-            hint = "4–64 chars (leave blank to remove PIN)"
+            hint = "4–64 chars (blank to remove PIN)"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             setTextColor(ContextCompat.getColor(context, R.color.fg))
             setHintTextColor(ContextCompat.getColor(context, R.color.fg_subtle))
@@ -752,13 +968,37 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
             .show()
     }
 
+    private fun showRenamePeerDialog(peer: LocalStore.PairedPeer) {
+        val input = EditText(this).apply {
+            hint = peer.name
+            setText(peer.alias.orEmpty())
+            inputType = InputType.TYPE_CLASS_TEXT
+            setTextColor(ContextCompat.getColor(context, R.color.fg))
+        }
+        val wrap = LinearLayout(this).apply {
+            setPadding(48, 24, 48, 8)
+            addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Set alias for ${peer.name}")
+            .setView(wrap)
+            .setPositiveButton("Save") { _, _ ->
+                store.setPeerAlias(peer.deviceId, input.text?.toString())
+                renderPairedPeers()
+                renderSessionState()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun showRotateIdentityDialog() {
         AlertDialog.Builder(this)
             .setTitle("Rotate device identity?")
             .setMessage("This generates a new ECDSA P-256 certificate in Android Keystore. Previously paired PCs will need to re-pair with this phone.")
             .setPositiveButton("Rotate") { _, _ ->
-                sessionManager.disconnect("Device identity rotated.")
+                MirroraLinkRuntime.manualDisconnect("Device identity rotated.")
                 identity = MirroraKeyStore.rotateIdentity()
+                MirroraLinkRuntime.identity = identity
                 store.logAudit("security", "warning", "Identity rotated", "New cert ${LinkProtocol.shortFingerprint(identity.fingerprintHex)}")
                 renderIdentity()
                 renderAuditLog()
@@ -780,10 +1020,35 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
         }
     }
 
-    private fun renderToggles() {
+    private fun renderSettingsUi() {
         clipboardSyncToggle.isChecked = store.clipboardSyncEnabled
         clipboardAutoCopyToggle.isChecked = store.clipboardAutoCopy
         autoReconnectToggle.isChecked = store.autoReconnectEnabled
+        keepAliveToggle.isChecked = store.keepAliveInBackground
+        lowResourceToggle.isChecked = store.lowResourceMode
+        reduceMotionToggle.isChecked = store.reduceMotion
+        auditRetentionBtn.text = "Audit retention: ${store.auditRetentionDays} days"
+
+        val isDark = store.themeMode != "light"
+        themeDarkBtn.setBackgroundResource(if (isDark) R.drawable.bg_btn_primary else R.drawable.bg_btn_secondary)
+        themeDarkBtn.setTextColor(if (isDark) 0xFFFFFFFF.toInt() else ContextCompat.getColor(this, R.color.fg))
+        themeLightBtn.setBackgroundResource(if (!isDark) R.drawable.bg_btn_primary else R.drawable.bg_btn_secondary)
+        themeLightBtn.setTextColor(if (!isDark) 0xFFFFFFFF.toInt() else ContextCompat.getColor(this, R.color.fg))
+    }
+
+    private fun renderHyperOsStatus() {
+        val ignoring = HyperOsHelper.isIgnoringBatteryOptimizations(this)
+        val isXiaomi = HyperOsHelper.isXiaomiFamily()
+        val label = if (isXiaomi) "HyperOS/MIUI device detected" else "Standard Android device"
+        hyperOsBatteryStatusText.text = if (ignoring) {
+            "✓ $label · Battery: Unrestricted"
+        } else {
+            "! $label · Battery: Restricted (recommended: No restrictions)"
+        }
+        hyperOsBatteryStatusText.setTextColor(
+            ContextCompat.getColor(this, if (ignoring) R.color.success else R.color.warning),
+        )
+        hyperOsWarningCard.visibility = if (isXiaomi && !ignoring) View.VISIBLE else View.GONE
     }
 
     private fun renderPrivacyLockOverlay() {
@@ -795,17 +1060,19 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
     private fun renderSessionState() {
         val s = sessionManager.currentSession
         if (s != null && sessionManager.isConnected()) {
-            val rttStr = s.lastRttMs?.let { "${it} ms" } ?: "TLS 1.3"
+            val peer = store.getPairedPeers().firstOrNull { it.deviceId == s.peerDeviceId }
+            val displayName = peer?.displayName() ?: s.peerName
+            val rttStr = s.lastRttMs?.let { "$it ms" } ?: "TLS 1.3"
             headerStatusPill.text = "Connected"
             headerStatusPill.setTextColor(ContextCompat.getColor(this, R.color.success))
             homeRttText.text = rttStr
-            homeConnectionTitle.text = s.peerName
+            homeConnectionTitle.text = displayName
             homeConnectionDetail.text = "${s.host}:${s.port} · Pinned ${LinkProtocol.shortFingerprint(s.peerFingerprint)}"
             homeQuickConnectBtn.text = "View Session"
 
             activeSessionCard.visibility = View.VISIBLE
             sessionRttBadge.text = s.lastRttMs?.let { "$it ms" } ?: "— ms"
-            sessionPeerName.text = s.peerName
+            sessionPeerName.text = displayName
             sessionPeerDetail.text = "${s.host}:${s.port} · ${s.peerPlatform}\n${LinkProtocol.shortFingerprint(s.peerFingerprint)}"
         } else {
             headerStatusPill.text = if (store.isPrivacyLocked) "Locked" else "Offline"
@@ -814,11 +1081,11 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
             homeConnectionTitle.text = "Not connected to a PC"
             val hasPeers = store.getPairedPeers().isNotEmpty()
             homeConnectionDetail.text = if (hasPeers) {
-                "Tap Reconnect below or open Link to connect to your paired PC."
+                "Tap Reconnect below to connect to your saved PC over pinned TLS 1.3."
             } else {
-                "Open the Link tab to discover your PC on Wi-Fi or scan its pairing QR code."
+                "Tap Scan QR to pair with Windows MIRRORA directly inside this app."
             }
-            homeQuickConnectBtn.text = if (hasPeers) "Reconnect PC" else "Connect PC"
+            homeQuickConnectBtn.text = if (hasPeers) "Reconnect PC" else "Scan QR Code"
             activeSessionCard.visibility = View.GONE
         }
     }
@@ -832,92 +1099,137 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setBackgroundResource(R.drawable.bg_item)
-                setPadding(32, 24, 32, 24)
+                setPadding(28, 22, 28, 22)
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { bottomMargin = 16 }
+                ).apply { bottomMargin = 14 }
             }
             card.addView(
                 TextView(this).apply {
-                    text = "${peer.name}  ·  ${peer.platform}"
+                    text = "${peer.displayName()}  ·  TRUSTED"
                     setTextColor(ContextCompat.getColor(context, R.color.fg))
-                    textSize = 14f
+                    textSize = 14.5f
                     typeface = Typeface.DEFAULT_BOLD
                 },
             )
             card.addView(
                 TextView(this).apply {
-                    text = "${peer.host}:${peer.port} · ${LinkProtocol.shortFingerprint(peer.fingerprint)}"
+                    text = "${peer.host}:${peer.port} · ${peer.platform}\nPin: ${LinkProtocol.shortFingerprint(peer.fingerprint)}"
                     setTextColor(ContextCompat.getColor(context, R.color.fg_muted))
                     textSize = 11.5f
                     typeface = Typeface.MONOSPACE
                 },
             )
+
+            // Per-device toggles (matching Windows Devices page)
+            card.addView(
+                CheckBox(this).apply {
+                    text = "Allow clipboard sync with this PC"
+                    isChecked = peer.clipboardSync
+                    setTextColor(ContextCompat.getColor(context, R.color.fg_muted))
+                    textSize = 12f
+                    setOnCheckedChangeListener { _, checked ->
+                        store.setPeerClipboardSync(peer.deviceId, checked)
+                    }
+                },
+            )
+            card.addView(
+                CheckBox(this).apply {
+                    text = "Auto-reconnect to this PC"
+                    isChecked = peer.autoReconnect
+                    setTextColor(ContextCompat.getColor(context, R.color.fg_muted))
+                    textSize = 12f
+                    setOnCheckedChangeListener { _, checked ->
+                        store.setPeerAutoReconnect(peer.deviceId, checked)
+                    }
+                },
+            )
+
             val actions = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = 16 }
+                ).apply { topMargin = 10 }
             }
-            val connectBtn = Button(this).apply {
-                text = "Reconnect"
-                isAllCaps = false
-                textSize = 12f
-                stateListAnimator = null
-                setTextColor(0xFFFFFFFF.toInt())
-                setBackgroundResource(R.drawable.bg_btn_primary)
-                layoutParams = LinearLayout.LayoutParams(0, 96, 1f).apply { marginEnd = 12 }
-                setOnClickListener { connectToPeer(peer) }
-            }
-            val forgetBtn = Button(this).apply {
-                text = "Forget"
-                isAllCaps = false
-                textSize = 12f
-                stateListAnimator = null
-                setTextColor(ContextCompat.getColor(context, R.color.danger))
-                setBackgroundResource(R.drawable.bg_btn_danger)
-                layoutParams = LinearLayout.LayoutParams(0, 96, 0.7f)
-                setOnClickListener {
-                    AlertDialog.Builder(this@MainActivity)
-                        .setTitle("Forget ${peer.name}?")
-                        .setMessage("Removes its pinned certificate. You will need to re-pair to reconnect.")
-                        .setPositiveButton("Forget") { _, _ ->
-                            if (sessionManager.currentSession?.peerDeviceId == peer.deviceId) {
-                                sessionManager.disconnect("Peer forgotten.")
+            actions.addView(
+                Button(this).apply {
+                    text = "Reconnect"
+                    isAllCaps = false
+                    textSize = 11.5f
+                    stateListAnimator = null
+                    setTextColor(0xFFFFFFFF.toInt())
+                    setBackgroundResource(R.drawable.bg_btn_primary)
+                    layoutParams = LinearLayout.LayoutParams(0, 88, 1.1f).apply { marginEnd = 8 }
+                    setOnClickListener {
+                        selectTab("link")
+                        connectToPeer(peer)
+                    }
+                },
+            )
+            actions.addView(
+                Button(this).apply {
+                    text = "Alias"
+                    isAllCaps = false
+                    textSize = 11.5f
+                    stateListAnimator = null
+                    setTextColor(ContextCompat.getColor(context, R.color.fg))
+                    setBackgroundResource(R.drawable.bg_btn_secondary)
+                    layoutParams = LinearLayout.LayoutParams(0, 88, 0.7f).apply { marginEnd = 8 }
+                    setOnClickListener { showRenamePeerDialog(peer) }
+                },
+            )
+            actions.addView(
+                Button(this).apply {
+                    text = "Forget"
+                    isAllCaps = false
+                    textSize = 11.5f
+                    stateListAnimator = null
+                    setTextColor(ContextCompat.getColor(context, R.color.danger))
+                    setBackgroundResource(R.drawable.bg_btn_danger)
+                    layoutParams = LinearLayout.LayoutParams(0, 88, 0.7f)
+                    setOnClickListener {
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("Forget ${peer.displayName()}?")
+                            .setMessage("Removes its pinned certificate. You will need to re-pair to reconnect.")
+                            .setPositiveButton("Forget") { _, _ ->
+                                if (sessionManager.currentSession?.peerDeviceId == peer.deviceId) {
+                                    MirroraLinkRuntime.manualDisconnect("Peer forgotten.")
+                                }
+                                store.removePairedPeer(peer.deviceId)
+                                store.logAudit("link", "warning", "Peer forgotten", "Removed pin for ${peer.displayName()}.")
+                                renderPairedPeers()
+                                renderSessionState()
+                                renderAuditLog()
                             }
-                            store.removePairedPeer(peer.deviceId)
-                            store.logAudit("link", "warning", "Peer forgotten", "Removed pin for ${peer.name}.")
-                            renderPairedPeers()
-                            renderSessionState()
-                            renderAuditLog()
-                        }
-                        .setNegativeButton("Cancel", null)
-                        .show()
-                }
-            }
-            actions.addView(connectBtn)
-            actions.addView(forgetBtn)
+                            .setNegativeButton("Cancel", null)
+                            .show()
+                    }
+                },
+            )
             card.addView(actions)
             pairedPeersContainer.addView(card)
         }
     }
 
     private fun renderClipboardHistory() {
-        val items = store.getClipboardHistory()
+        val all = store.getClipboardHistory()
+        val q = clipboardQuery.lowercase(Locale.US)
+        val items = if (q.isEmpty()) all else all.filter { it.text.lowercase(Locale.US).contains(q) || it.peerName.lowercase(Locale.US).contains(q) }
         clipboardHistoryContainer.removeAllViews()
         noClipboardHistoryText.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+        noClipboardHistoryText.text = if (q.isEmpty()) "No clipboard history yet." else "No matches for \"$clipboardQuery\"."
 
         for (item in items) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setBackgroundResource(R.drawable.bg_item)
-                setPadding(28, 20, 28, 20)
+                setPadding(24, 18, 24, 18)
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { bottomMargin = 14 }
+                ).apply { bottomMargin = 12 }
             }
             val dirColor = when (item.direction) {
                 "received" -> R.color.success
@@ -941,9 +1253,7 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
                     setPadding(0, 6, 0, 10)
                 },
             )
-            val actions = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-            }
+            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             actions.addView(
                 Button(this).apply {
                     text = "Copy"
@@ -952,7 +1262,7 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
                     stateListAnimator = null
                     setTextColor(ContextCompat.getColor(context, R.color.fg))
                     setBackgroundResource(R.drawable.bg_btn_secondary)
-                    layoutParams = LinearLayout.LayoutParams(0, 82, 1f).apply { marginEnd = 10 }
+                    layoutParams = LinearLayout.LayoutParams(0, 80, 1f).apply { marginEnd = 10 }
                     setOnClickListener { copyToClipboard("MIRRORA", item.text, "Copied entry") }
                 },
             )
@@ -964,7 +1274,7 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
                     stateListAnimator = null
                     setTextColor(ContextCompat.getColor(context, R.color.danger))
                     setBackgroundResource(R.drawable.bg_btn_danger)
-                    layoutParams = LinearLayout.LayoutParams(0, 82, 0.7f)
+                    layoutParams = LinearLayout.LayoutParams(0, 80, 0.7f)
                     setOnClickListener {
                         store.deleteClipboardItem(item.id)
                         renderClipboardHistory()
@@ -977,12 +1287,17 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
     }
 
     private fun renderAuditLog() {
-        val entries = store.getAuditLog().take(25)
-        auditLogContainer.removeAllViews()
+        val entries = store.getAuditLog()
+        renderEventList(auditLogContainer, entries.take(30), "No audit events recorded yet.")
+        renderEventList(overviewActivityContainer, entries.take(4), "No recent activity yet.")
+    }
+
+    private fun renderEventList(container: LinearLayout, entries: List<LocalStore.AuditEvent>, emptyText: String) {
+        container.removeAllViews()
         if (entries.isEmpty()) {
-            auditLogContainer.addView(
+            container.addView(
                 TextView(this).apply {
-                    text = "No audit events recorded yet."
+                    text = emptyText
                     setTextColor(ContextCompat.getColor(context, R.color.fg_muted))
                     textSize = 12f
                 },
@@ -993,11 +1308,11 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setBackgroundResource(R.drawable.bg_item)
-                setPadding(24, 16, 24, 16)
+                setPadding(22, 14, 22, 14)
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { bottomMargin = 10 }
+                ).apply { bottomMargin = 8 }
             }
             val color = when (e.severity) {
                 "critical" -> R.color.danger
@@ -1008,7 +1323,7 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
                 TextView(this).apply {
                     text = "${timeFmt.format(Date(e.ts))} · ${e.category.uppercase(Locale.US)} · ${e.action}"
                     setTextColor(ContextCompat.getColor(context, color))
-                    textSize = 11f
+                    textSize = 10.5f
                     typeface = Typeface.MONOSPACE
                 },
             )
@@ -1016,10 +1331,30 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
                 TextView(this).apply {
                     text = e.detail
                     setTextColor(ContextCompat.getColor(context, R.color.fg_muted))
-                    textSize = 12f
+                    textSize = 11.5f
                 },
             )
-            auditLogContainer.addView(row)
+            container.addView(row)
+        }
+    }
+
+    private fun buildDiagnosticsReport(): String {
+        val dm = resources.displayMetrics
+        val s = sessionManager.currentSession
+        return buildString {
+            appendLine("MIRRORA Android Companion v0.3.0")
+            appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.BRAND})")
+            appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+            appendLine("Screen: ${dm.widthPixels}x${dm.heightPixels} (${dm.densityDpi} dpi)")
+            appendLine("Battery: ${readBatteryLine()}")
+            appendLine(readStorageLine())
+            appendLine("Local IPv4: ${currentIp ?: "none"}")
+            appendLine("HyperOS/Xiaomi: ${HyperOsHelper.isXiaomiFamily()}")
+            appendLine("Battery unrestricted: ${HyperOsHelper.isIgnoringBatteryOptimizations(this@MainActivity)}")
+            appendLine("Identity FP: ${LinkProtocol.shortFingerprint(identity.fingerprintHex)}")
+            appendLine("Paired PCs: ${store.getPairedPeers().size}")
+            appendLine("Link connected: ${sessionManager.isConnected()}${s?.let { " (${it.peerName} ${it.host}:${it.port}, rtt=${it.lastRttMs ?: "n/a"}ms)" } ?: ""}")
+            appendLine("Auto-reconnect: ${store.autoReconnectEnabled} | Keep-alive FGS: ${store.keepAliveInBackground}")
         }
     }
 
@@ -1112,23 +1447,7 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
 
     override fun onPaired(peer: MirroraSessionManager.SessionInfo) {
         runOnUiThread {
-            val record = LocalStore.PairedPeer(
-                deviceId = peer.peerDeviceId,
-                name = peer.peerName,
-                platform = peer.peerPlatform,
-                fingerprint = peer.peerFingerprint,
-                host = peer.host,
-                port = peer.port,
-                pairedAtMs = System.currentTimeMillis(),
-                clipboardSync = store.clipboardSyncEnabled,
-            )
-            store.savePairedPeer(record)
-            store.logAudit(
-                "link",
-                "info",
-                "Paired with PC",
-                "${peer.peerName} (${LinkProtocol.shortFingerprint(peer.peerFingerprint)}) pinned over TLS 1.3.",
-            )
+            clearLinkError()
             linkStatusText.text = "Paired and connected to ${peer.peerName}!"
             linkStatusText.setTextColor(ContextCompat.getColor(this, R.color.success))
             renderPairedPeers()
@@ -1139,12 +1458,7 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
 
     override fun onConnected(session: MirroraSessionManager.SessionInfo) {
         runOnUiThread {
-            store.logAudit(
-                "link",
-                "info",
-                "Link connected",
-                "Mutual TLS 1.3 session active with ${session.peerName}.",
-            )
+            clearLinkError()
             linkStatusText.text = "Connected to ${session.peerName} over pinned mutual TLS 1.3."
             linkStatusText.setTextColor(ContextCompat.getColor(this, R.color.success))
             renderSessionState()
@@ -1161,14 +1475,16 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
     }
 
     override fun onLatencyMeasured(rttMs: Long) {
-        runOnUiThread {
-            renderSessionState()
-        }
+        runOnUiThread { renderSessionState() }
     }
 
     override fun onClipboardReceived(text: String, mime: String, fromName: String) {
         runOnUiThread {
-            if (!store.clipboardSyncEnabled || store.isPrivacyLocked) {
+            val session = sessionManager.currentSession
+            val peerAllowed = session?.let { s ->
+                store.getPairedPeers().firstOrNull { it.deviceId == s.peerDeviceId }?.clipboardSync ?: true
+            } ?: false
+            if (!store.clipboardSyncEnabled || !peerAllowed || store.isPrivacyLocked) {
                 sessionManager.sendClipboardAck(false, "Clipboard sync is disabled on Android.")
                 return@runOnUiThread
             }
@@ -1207,8 +1523,7 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
 
     override fun onError(message: String) {
         runOnUiThread {
-            linkStatusText.text = message
-            linkStatusText.setTextColor(ContextCompat.getColor(this, R.color.danger))
+            showLinkError(message)
             store.logAudit("link", "warning", "Link error", message)
             renderSessionState()
             renderAuditLog()
