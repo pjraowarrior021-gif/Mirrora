@@ -16,11 +16,13 @@
 
 pub mod discovery;
 pub mod tls;
+pub mod transfer;
 
 pub use discovery::{
     discover, spawn_responder, DiscoveredPeer, DiscoveryBeacon, DiscoveryResponder, DISCOVERY_MAGIC,
 };
 pub use tls::{accept_tls, client_config, connect_tls, server_config, VerifyMode};
+pub use transfer::{LinkReceiveSession, LinkSendSession, ValidatedOffer};
 
 use base64::Engine as _;
 use mirrora_core::LINK_ALPN;

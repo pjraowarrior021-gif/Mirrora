@@ -1627,6 +1627,7 @@ async fn session_read_loop<R: AsyncRead + Unpin>(
     tx: mpsc::UnboundedSender<LinkMessage>,
     shutdown: Arc<Notify>,
 ) {
+    let mut incoming_files: HashMap<String, mirrora_net::LinkReceiveSession> = HashMap::new();
     loop {
         tokio::select! {
             biased;
@@ -1676,18 +1677,176 @@ async fn session_read_loop<R: AsyncRead + Unpin>(
                         // Pairing requests are only valid as the first frame.
                         break;
                     }
-                    LinkMessage::FileOffer { id, .. } => {
-                        let _ = tx.send(LinkMessage::FileReject {
-                            id,
-                            reason: "File transfer over Link is not yet enabled on this host.".into(),
-                        });
+                    LinkMessage::FileOffer {
+                        id,
+                        name,
+                        size,
+                        mime,
+                        sha256,
+                        chunk_size,
+                    } => {
+                        let now = now_ms();
+                        let dev = devices::get(&state, &sess.device_id).ok();
+                        let allowed = !state.privacy.lock().locked
+                            && dev
+                                .as_ref()
+                                .map(|d| {
+                                    d.trust == TrustState::Trusted
+                                        && d.has_permission(Permission::FileAccess, now)
+                                })
+                                .unwrap_or(false);
+                        if !allowed {
+                            let _ = tx.send(LinkMessage::FileReject {
+                                id,
+                                reason: "File access permission is not enabled for this device."
+                                    .into(),
+                            });
+                            continue;
+                        }
+                        if incoming_files.len() >= 8 {
+                            let _ = tx.send(LinkMessage::FileReject {
+                                id,
+                                reason: "Too many simultaneous incoming transfers.".into(),
+                            });
+                            continue;
+                        }
+                        let offer = match mirrora_net::transfer::validate_offer(
+                            &id, &name, size, &mime, &sha256, chunk_size,
+                        ) {
+                            Ok(o) => o,
+                            Err(e) => {
+                                let _ = tx.send(LinkMessage::FileReject {
+                                    id,
+                                    reason: e.to_string(),
+                                });
+                                continue;
+                            }
+                        };
+                        let dest_dir = crate::files::downloads_dir(&state);
+                        match mirrora_net::LinkReceiveSession::open(offer, &dest_dir) {
+                            Ok(rx_sess) => {
+                                let accept = rx_sess.accept_frame();
+                                state.audit(
+                                    &app,
+                                    "files",
+                                    "info",
+                                    &sess.device_name,
+                                    "Link file transfer accepted",
+                                    &format!(
+                                        "Accepted {} ({} bytes) from {}.",
+                                        rx_sess.offer.safe_name,
+                                        rx_sess.offer.size,
+                                        sess.device_name
+                                    ),
+                                );
+                                incoming_files.insert(id, rx_sess);
+                                let _ = tx.send(accept);
+                            }
+                            Err(e) => {
+                                let _ = tx.send(LinkMessage::FileReject {
+                                    id,
+                                    reason: format!("Unable to prepare destination: {e}"),
+                                });
+                            }
+                        }
+                    }
+                    LinkMessage::FileChunk {
+                        id,
+                        offset,
+                        data_b64,
+                    } => {
+                        if state.privacy.lock().locked {
+                            if let Some(rx_sess) = incoming_files.remove(&id) {
+                                rx_sess.cancel();
+                            }
+                            let _ = tx.send(LinkMessage::FileCancel {
+                                id,
+                                reason: "Privacy Lock engaged.".into(),
+                            });
+                            continue;
+                        }
+                        let Some(rx_sess) = incoming_files.get_mut(&id) else {
+                            let _ = tx.send(LinkMessage::FileCancel {
+                                id,
+                                reason: "Unknown transfer id.".into(),
+                            });
+                            continue;
+                        };
+                        match rx_sess.write_chunk(offset, &data_b64) {
+                            Ok(next_offset) => {
+                                let _ = tx.send(LinkMessage::FileAck {
+                                    id: id.clone(),
+                                    next_offset,
+                                });
+                                if rx_sess.is_complete() {
+                                    if let Some(done) = incoming_files.remove(&id) {
+                                        let expected_sha = done.offer.sha256.clone();
+                                        let safe_name = done.offer.safe_name.clone();
+                                        match done.finalize() {
+                                            Ok(final_path) => {
+                                                let _ = tx.send(LinkMessage::FileComplete {
+                                                    id,
+                                                    sha256: expected_sha,
+                                                    ok: true,
+                                                    error: None,
+                                                });
+                                                state.audit(
+                                                    &app,
+                                                    "files",
+                                                    "info",
+                                                    &sess.device_name,
+                                                    "Link file received",
+                                                    &format!(
+                                                        "Verified and saved {} to {}.",
+                                                        safe_name,
+                                                        final_path.display()
+                                                    ),
+                                                );
+                                                let _ = app.emit("transfers-changed", ());
+                                            }
+                                            Err(e) => {
+                                                let _ = tx.send(LinkMessage::FileComplete {
+                                                    id,
+                                                    sha256: expected_sha,
+                                                    ok: false,
+                                                    error: Some(e.to_string()),
+                                                });
+                                                state.audit(
+                                                    &app,
+                                                    "files",
+                                                    "warning",
+                                                    &sess.device_name,
+                                                    "Link file verification failed",
+                                                    &format!("{safe_name}: {e}"),
+                                                );
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Err(e) => {
+                                if let Some(bad) = incoming_files.remove(&id) {
+                                    bad.cancel();
+                                }
+                                let _ = tx.send(LinkMessage::FileCancel {
+                                    id,
+                                    reason: e.to_string(),
+                                });
+                            }
+                        }
+                    }
+                    LinkMessage::FilePause { id } => {
+                        // Drop handle cleanly while keeping .mirrora-part on disk for resume.
+                        incoming_files.remove(&id);
+                    }
+                    LinkMessage::FileCancel { id, .. } => {
+                        if let Some(rx_sess) = incoming_files.remove(&id) {
+                            rx_sess.cancel();
+                        }
                     }
                     LinkMessage::FileAccept { .. }
                     | LinkMessage::FileReject { .. }
-                    | LinkMessage::FileChunk { .. }
                     | LinkMessage::FileAck { .. }
-                    | LinkMessage::FilePause { .. }
-                    | LinkMessage::FileCancel { .. }
                     | LinkMessage::FileComplete { .. }
                     | LinkMessage::Notification { .. }
                     | LinkMessage::NotificationDismiss { .. }
@@ -1695,7 +1854,7 @@ async fn session_read_loop<R: AsyncRead + Unpin>(
                     | LinkMessage::DeviceStatus { .. }
                     | LinkMessage::RingRequest { .. }
                     | LinkMessage::RemoteAck { .. } => {
-                        // Handlers wired in M3, M5, and M7.
+                        // Handlers wired in M5 and M7.
                     }
                     LinkMessage::RemotePointer { .. }
                     | LinkMessage::RemoteKey { .. }

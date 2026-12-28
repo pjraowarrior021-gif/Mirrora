@@ -24,8 +24,8 @@
 | :--- | :--- | :--- | :--- |
 | M1 | Health, warnings, CI, and audit | DONE | Fixed all Cargo/Clippy/Vite warnings, OS credential store names across Rust & UI, `release.yml` dynamic filenames/notes, added `.github/workflows/ci.yml`, added Vitest setup + unit tests, wrote `docs/AUDIT.md`. |
 | M2 | Protocol foundation | DONE | Capability negotiation (v1 legacy-compatible), `sanitize_transfer_filename`, M3–M7 frame definitions in Rust & Kotlin, `PanicLock` handler (trusted peers only, one-way), shared `protocol_vectors.json` verified in Rust (Kotlin test added, awaiting Gradle CI). |
-| M3 | File transfer over Link | IN_PROGRESS | Chunked below 256 KB cap, progress/pause/resume/cancel, SHA-256, atomic rename, traversal checks, File Hub UI, Android SAF/MediaStore. |
-| M4 | Sharing shortcuts | PENDING | Share-sheet "Send to PC", Quick Settings clipboard tile with brief activity, opt-in photo drop. |
+| M3 | File transfer over Link | DONE | Added `crates/mirrora-net/src/transfer.rs` (chunked, SHA-256 verified, `.mirrora-part` resume, atomic rename, cancel cleanup, traversal checks), per-session `FileOffer`/`FileChunk`/`FilePause`/`FileCancel` handlers in `link.rs` (gated on `Permission::FileAccess` + Privacy Lock), `LinkFileTransfer.kt` + unit tests. Verified with clippy + `mirrora-net` (12/12) + `mirrora-desktop` (11/11). |
+| M4 | Sharing shortcuts | IN_PROGRESS | Share-sheet "Send to PC", Quick Settings clipboard tile with brief activity, opt-in photo drop. |
 | M5 | Phone notifications on PC | PENDING | `NotificationListenerService`, per-app allow list, dismiss sync, Privacy Lock hide, no content in logs. |
 | M6 | Phone controls PC | PENDING | Trackpad/keyboard, media keys, presenter, workflow runner, fixed allow list, "being controlled" banner + stop. |
 | M7 | Parity and extras | PENDING | Android incoming pairing/server, Vault v2 cross-platform, phone automation, ring/battery/panic-lock, desktop UI states. |
