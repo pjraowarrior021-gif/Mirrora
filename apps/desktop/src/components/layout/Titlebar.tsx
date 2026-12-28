@@ -6,6 +6,7 @@ import { useAppStore } from "@/store/app";
 import { pageMeta } from "@/lib/nav";
 import { Logo } from "@/components/Logo";
 import { Kbd } from "@/components/ui/primitives";
+import { engagePrivacyLock } from "@/lib/actions";
 import { cn } from "@/lib/cn";
 
 export function Titlebar() {
@@ -15,7 +16,7 @@ export function Titlebar() {
   const setPaletteOpen = useAppStore((s) => s.setPaletteOpen);
   const privacy = useAppStore((s) => s.privacy);
   const lockNow = React.useCallback(() => {
-    void import("@/lib/actions").then((m) => m.engagePrivacyLock());
+    void engagePrivacyLock();
   }, []);
   const meta = pageMeta(page);
   const [maximized, setMaximized] = React.useState(false);

@@ -888,7 +888,7 @@ function LinkPanel() {
 
           {!link.identityAvailable ? (
             <Alert tone="danger" className="mt-4" icon={ShieldOff} title="Device identity is unavailable — Link fails closed">
-              {link.identityError ?? "MIRRORA could not load or create this device's cryptographic identity in Windows Credential Manager."} The
+              {link.identityError ?? "MIRRORA could not load or create this device's cryptographic identity in the OS credential store."} The
               listener cannot start until identity storage is available.
             </Alert>
           ) : null}

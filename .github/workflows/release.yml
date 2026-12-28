@@ -180,24 +180,31 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
         run: |
+          VER="${TAG_NAME#v}"
+          WIN_FILE=$(ls release-assets/*setup.exe 2>/dev/null | head -n1 | xargs -r basename)
+          APK_FILE=$(ls release-assets/*.apk 2>/dev/null | head -n1 | xargs -r basename)
+          LINUX_APPIMAGE=$(ls release-assets/*.AppImage 2>/dev/null | head -n1 | xargs -r basename)
+          LINUX_DEB=$(ls release-assets/*.deb 2>/dev/null | head -n1 | xargs -r basename)
           cat > release-notes.md <<EOF
           MIRRORA ${TAG_NAME} (Windows, Linux & Android pre-release)
 
           ## Downloads
-          - **Windows (x64):** \`MIRRORA_0.1.0_x64-setup.exe\`
-          - **Linux (x64):** \`.AppImage\` (universal) and \`.deb\` (Debian/Ubuntu)
-          - **Android Companion (APK):** \`MIRRORA-0.1.0-android.apk\` (zero dangerous permissions)
+          - **Windows (x64):** \`${WIN_FILE:-MIRRORA_${VER}_x64-setup.exe}\`
+          - **Linux (x64):** \`${LINUX_APPIMAGE:-AppImage}\` (universal) and \`${LINUX_DEB:-deb}\` (Debian/Ubuntu)
+          - **Android Companion (APK):** \`${APK_FILE:-MIRRORA-${VER}-android.apk}\`
           - **Website Version / Local Verifier:** https://pjraowarrior021-gif.github.io/mirrora/
 
           ## Verify SHA-256
-          You can drop any downloaded file into the local in-browser verifier on the website, or compare against \`SHA256SUMS.txt\`:
+          Compare any downloaded file against \`SHA256SUMS.txt\`:
           \`\`\`powershell
-          Get-FileHash .\MIRRORA_0.1.0_x64-setup.exe -Algorithm SHA256
+          Get-FileHash .\${WIN_FILE:-MIRRORA_${VER}_x64-setup.exe} -Algorithm SHA256
           \`\`\`
 
           ## Security Notes
+          - Desktop apps store cryptographic keys in the OS credential store (Windows Credential Manager, Linux Secret Service, or macOS Keychain) and encrypt local SQLite document tables and clipboard history with AES-256-GCM.
+          - MIRRORA Link listener is opt-in and uses TLS 1.3 only, 0-RTT disabled, ECDSA P-256 pinning, LAN-only address checks, rate limiting, and lockouts.
           - Windows installer is unsigned (SmartScreen may prompt until an OV/EV Authenticode cert is configured).
-          - Android APK is a debug-signed pre-release companion helper (no background listeners, no dangerous permissions). Play Protect may prompt for unknown sources until published on Google Play.
+          - Android Companion is a debug-signed pre-release APK with a Keystore client certificate, foreground Link keepalive service, and optional camera permission for in-app offline QR scanning (plus any opt-in feature permissions you enable in system settings). Play Protect may prompt for unknown sources until published on Google Play.
           - All artifacts are built transparently from this repository via GitHub Actions.
           EOF
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then

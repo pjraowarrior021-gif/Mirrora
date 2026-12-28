@@ -3,7 +3,7 @@
 //!
 //! Security model summary:
 //! * Each installation owns a unique ECDSA P-256 identity certificate (rcgen/ring). The private key
-//!   is persisted by the desktop backend in Windows Credential Manager, never in SQLite.
+//!   is persisted by the desktop backend in the OS credential store, never in SQLite.
 //! * Trust is pinned to the SHA-256 fingerprint of the peer's certificate. Being on the same
 //!   Wi-Fi/LAN never grants trust.
 //! * During an active pairing window the server accepts an unknown client certificate at the TLS
@@ -17,7 +17,9 @@
 pub mod discovery;
 pub mod tls;
 
-pub use discovery::{discover, spawn_responder, DiscoveredPeer, DiscoveryBeacon, DiscoveryResponder, DISCOVERY_MAGIC};
+pub use discovery::{
+    discover, spawn_responder, DiscoveredPeer, DiscoveryBeacon, DiscoveryResponder, DISCOVERY_MAGIC,
+};
 pub use tls::{accept_tls, client_config, connect_tls, server_config, VerifyMode};
 
 use base64::Engine as _;
@@ -78,19 +80,39 @@ impl std::fmt::Debug for DeviceIdentity {
 
 impl DeviceIdentity {
     pub fn generate(device_id: &str, name: &str) -> Result<Self, NetError> {
-        let ck = rcgen::generate_simple_self_signed(vec!["mirrora-link".to_string()]).map_err(|e| NetError::Identity(e.to_string()))?;
+        let ck = rcgen::generate_simple_self_signed(vec!["mirrora-link".to_string()])
+            .map_err(|e| NetError::Identity(e.to_string()))?;
         let cert_der = ck.cert.der().to_vec();
         let key_der = ck.key_pair.serialize_der();
         let fingerprint = fingerprint_hex(&cert_der);
-        Ok(Self { device_id: device_id.to_string(), name: name.to_string(), cert_der, key_der, fingerprint })
+        Ok(Self {
+            device_id: device_id.to_string(),
+            name: name.to_string(),
+            cert_der,
+            key_der,
+            fingerprint,
+        })
     }
 
-    pub fn from_parts(device_id: &str, name: &str, cert_der: Vec<u8>, key_der: Vec<u8>) -> Result<Self, NetError> {
+    pub fn from_parts(
+        device_id: &str,
+        name: &str,
+        cert_der: Vec<u8>,
+        key_der: Vec<u8>,
+    ) -> Result<Self, NetError> {
         if cert_der.is_empty() || key_der.is_empty() {
-            return Err(NetError::Identity("Certificate or private key is empty.".into()));
+            return Err(NetError::Identity(
+                "Certificate or private key is empty.".into(),
+            ));
         }
         let fingerprint = fingerprint_hex(&cert_der);
-        Ok(Self { device_id: device_id.to_string(), name: name.to_string(), cert_der, key_der, fingerprint })
+        Ok(Self {
+            device_id: device_id.to_string(),
+            name: name.to_string(),
+            cert_der,
+            key_der,
+            fingerprint,
+        })
     }
 
     pub fn fingerprint_bytes(&self) -> [u8; 32] {
@@ -117,7 +139,13 @@ pub fn format_fingerprint(hex_fp: &str) -> String {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum LinkMessage {
-    Hello { device_id: String, name: String, platform: String, fingerprint: String, protocol: u32 },
+    Hello {
+        device_id: String,
+        name: String,
+        platform: String,
+        fingerprint: String,
+        protocol: u32,
+    },
     PairRequest {
         code: String,
         token: Option<String>,
@@ -135,12 +163,27 @@ pub enum LinkMessage {
         platform: Option<String>,
         fingerprint: Option<String>,
     },
-    Ping { nonce: u64 },
-    Pong { nonce: u64 },
-    Clipboard { text: String, mime: String },
-    ClipboardAck { ok: bool, error: Option<String> },
-    Disconnect { reason: String },
-    Error { code: String, message: String },
+    Ping {
+        nonce: u64,
+    },
+    Pong {
+        nonce: u64,
+    },
+    Clipboard {
+        text: String,
+        mime: String,
+    },
+    ClipboardAck {
+        ok: bool,
+        error: Option<String>,
+    },
+    Disconnect {
+        reason: String,
+    },
+    Error {
+        code: String,
+        message: String,
+    },
 }
 
 impl LinkMessage {
@@ -155,12 +198,17 @@ impl LinkMessage {
     }
 }
 
-pub async fn write_frame<W: AsyncWrite + Unpin>(writer: &mut W, message: &LinkMessage) -> Result<(), NetError> {
+pub async fn write_frame<W: AsyncWrite + Unpin>(
+    writer: &mut W,
+    message: &LinkMessage,
+) -> Result<(), NetError> {
     let payload = serde_json::to_vec(message).map_err(|e| NetError::Protocol(e.to_string()))?;
     if payload.len() > MAX_FRAME_BYTES {
         return Err(NetError::FrameTooLarge(payload.len()));
     }
-    writer.write_all(&(payload.len() as u32).to_be_bytes()).await?;
+    writer
+        .write_all(&(payload.len() as u32).to_be_bytes())
+        .await?;
     writer.write_all(&payload).await?;
     writer.flush().await?;
     Ok(())
@@ -201,7 +249,8 @@ pub struct PairingPayload {
 
 impl PairingPayload {
     pub fn to_uri(&self) -> Result<String, NetError> {
-        let mut url = Url::parse("mirrora://pair").map_err(|e| NetError::InvalidPayload(e.to_string()))?;
+        let mut url =
+            Url::parse("mirrora://pair").map_err(|e| NetError::InvalidPayload(e.to_string()))?;
         {
             let mut qp = url.query_pairs_mut();
             qp.append_pair("v", &self.v.to_string());
@@ -222,23 +271,56 @@ impl PairingPayload {
         if uri.len() > 4096 {
             return Err(NetError::InvalidPayload("Pairing URI is too long.".into()));
         }
-        let url = Url::parse(uri.trim()).map_err(|_| NetError::InvalidPayload("Not a valid MIRRORA pairing URI.".into()))?;
+        let url = Url::parse(uri.trim())
+            .map_err(|_| NetError::InvalidPayload("Not a valid MIRRORA pairing URI.".into()))?;
         if url.scheme() != "mirrora" || url.host_str() != Some("pair") {
-            return Err(NetError::InvalidPayload("Expected a mirrora://pair URI.".into()));
+            return Err(NetError::InvalidPayload(
+                "Expected a mirrora://pair URI.".into(),
+            ));
         }
-        let get = |key: &str| url.query_pairs().find(|(k, _)| k == key).map(|(_, v)| v.to_string());
-        let v: u32 = get("v").and_then(|s| s.parse().ok()).ok_or_else(|| NetError::InvalidPayload("Missing version.".into()))?;
+        let get = |key: &str| {
+            url.query_pairs()
+                .find(|(k, _)| k == key)
+                .map(|(_, v)| v.to_string())
+        };
+        let v: u32 = get("v")
+            .and_then(|s| s.parse().ok())
+            .ok_or_else(|| NetError::InvalidPayload("Missing version.".into()))?;
         if v != 1 {
-            return Err(NetError::InvalidPayload("Unsupported pairing payload version.".into()));
+            return Err(NetError::InvalidPayload(
+                "Unsupported pairing payload version.".into(),
+            ));
         }
-        let host = get("host").filter(|h| !h.is_empty()).ok_or_else(|| NetError::InvalidPayload("Missing host.".into()))?;
-        let port: u16 = get("port").and_then(|s| s.parse().ok()).filter(|p| *p > 0).ok_or_else(|| NetError::InvalidPayload("Invalid port.".into()))?;
-        let code = get("code").filter(|c| c.len() == 6 && c.chars().all(|ch| ch.is_ascii_digit())).ok_or_else(|| NetError::InvalidPayload("Pairing code must be six digits.".into()))?;
-        let fp = get("fp").filter(|f| f.len() == 64 && f.chars().all(|ch| ch.is_ascii_hexdigit())).ok_or_else(|| NetError::InvalidPayload("Missing or invalid certificate fingerprint.".into()))?;
-        let device_id = get("device_id").filter(|s| !s.is_empty()).ok_or_else(|| NetError::InvalidPayload("Missing device id.".into()))?;
+        let host = get("host")
+            .filter(|h| !h.is_empty())
+            .ok_or_else(|| NetError::InvalidPayload("Missing host.".into()))?;
+        let port: u16 = get("port")
+            .and_then(|s| s.parse().ok())
+            .filter(|p| *p > 0)
+            .ok_or_else(|| NetError::InvalidPayload("Invalid port.".into()))?;
+        let code = get("code")
+            .filter(|c| c.len() == 6 && c.chars().all(|ch| ch.is_ascii_digit()))
+            .ok_or_else(|| NetError::InvalidPayload("Pairing code must be six digits.".into()))?;
+        let fp = get("fp")
+            .filter(|f| f.len() == 64 && f.chars().all(|ch| ch.is_ascii_hexdigit()))
+            .ok_or_else(|| {
+                NetError::InvalidPayload("Missing or invalid certificate fingerprint.".into())
+            })?;
+        let device_id = get("device_id")
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| NetError::InvalidPayload("Missing device id.".into()))?;
         let name = get("name").unwrap_or_else(|| "MIRRORA device".into());
         let token = get("token").map(|t| t.to_string());
-        Ok(Self { v, host, port, code, token, fp: fp.to_ascii_lowercase(), device_id, name })
+        Ok(Self {
+            v,
+            host,
+            port,
+            code,
+            token,
+            fp: fp.to_ascii_lowercase(),
+            device_id,
+            name,
+        })
     }
 }
 
@@ -271,9 +353,13 @@ pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
 }
 
 /// Read the peer certificate fingerprint from an established TLS stream.
-pub fn peer_fingerprint(stream: &tokio_rustls::client::TlsStream<tokio::net::TcpStream>) -> Option<String> {
+pub fn peer_fingerprint(
+    stream: &tokio_rustls::client::TlsStream<tokio::net::TcpStream>,
+) -> Option<String> {
     let (_, conn) = stream.get_ref();
-    conn.peer_certificates().and_then(|certs| certs.first()).map(|c| fingerprint_hex(c.as_ref()))
+    conn.peer_certificates()
+        .and_then(|certs| certs.first())
+        .map(|c| fingerprint_hex(c.as_ref()))
 }
 
 #[allow(deprecated)] // ring is pinned to avoid C/NASM build requirements on Windows GNU.
@@ -304,8 +390,14 @@ mod tests {
     #[test]
     fn pairing_uri_round_trips() {
         let payload = PairingPayload {
-            v: 1, host: "192.168.1.42".into(), port: 45823, code: "042917".into(),
-            token: Some("abcDEF_-123".into()), fp: "ab".repeat(32), device_id: "dev-1".into(), name: "PJ's Laptop".into(),
+            v: 1,
+            host: "192.168.1.42".into(),
+            port: 45823,
+            code: "042917".into(),
+            token: Some("abcDEF_-123".into()),
+            fp: "ab".repeat(32),
+            device_id: "dev-1".into(),
+            name: "PJ's Laptop".into(),
         };
         let uri = payload.to_uri().unwrap();
         assert!(uri.starts_with("mirrora://pair?"));
@@ -318,10 +410,19 @@ mod tests {
         assert!(PairingPayload::from_uri("https://example.com/pair").is_err());
         assert!(PairingPayload::from_uri("mirrora://notpair?code=123456").is_err());
         let base = "mirrora://pair?v=1&host=1.2.3.4&port=45823";
-        assert!(PairingPayload::from_uri(&format!("{base}&code=12345&fp={}", "a".repeat(64))).is_err());
+        assert!(
+            PairingPayload::from_uri(&format!("{base}&code=12345&fp={}", "a".repeat(64))).is_err()
+        );
         assert!(PairingPayload::from_uri(&format!("{base}&code=123456&fp=short")).is_err());
-        assert!(PairingPayload::from_uri(&format!("{base}&code=123456&fp={}", "a".repeat(64))).is_err(), "missing device_id");
-        assert!(PairingPayload::from_uri(&format!("mirrora://pair?v=2&host=1.2.3.4&port=45823&code=123456&fp={}&device_id=x", "a".repeat(64))).is_err());
+        assert!(
+            PairingPayload::from_uri(&format!("{base}&code=123456&fp={}", "a".repeat(64))).is_err(),
+            "missing device_id"
+        );
+        assert!(PairingPayload::from_uri(&format!(
+            "mirrora://pair?v=2&host=1.2.3.4&port=45823&code=123456&fp={}&device_id=x",
+            "a".repeat(64)
+        ))
+        .is_err());
     }
 
     #[test]
@@ -333,7 +434,8 @@ mod tests {
         let formatted = format_fingerprint(&a.fingerprint);
         assert_eq!(formatted.len(), 79);
         assert!(formatted.contains(':'));
-        let restored = DeviceIdentity::from_parts("a", "A", a.cert_der.clone(), a.key_der.clone()).unwrap();
+        let restored =
+            DeviceIdentity::from_parts("a", "A", a.cert_der.clone(), a.key_der.clone()).unwrap();
         assert_eq!(restored.fingerprint, a.fingerprint);
         assert!(!format!("{a:?}").contains("key_der"));
     }

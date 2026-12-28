@@ -80,22 +80,34 @@ impl Permission {
 
     pub fn description(self) -> &'static str {
         match self {
-            Permission::ScreenView => "Capture the device display, take screenshots and thumbnails.",
+            Permission::ScreenView => {
+                "Capture the device display, take screenshots and thumbnails."
+            }
             Permission::RemoteInput => "Send keyboard, mouse, D-pad and remote-control key events.",
             Permission::FileAccess => "Browse device storage and send or receive files.",
             Permission::Clipboard => "Share explicitly selected clipboard text with this device.",
             Permission::Audio => "Forward device audio to this computer.",
             Permission::Camera => "Use the device camera as a stream (MIRRORA Lens).",
-            Permission::Notifications => "Read and mirror device notifications (requires companion).",
-            Permission::PersistentSession => "Allow this authorized device to reconnect without asking again.",
+            Permission::Notifications => {
+                "Read and mirror device notifications (requires companion)."
+            }
+            Permission::PersistentSession => {
+                "Allow this authorized device to reconnect without asking again."
+            }
         }
     }
 
     /// How sensitive the grant is; used by the UI to highlight high-impact permissions.
     pub fn sensitivity(self) -> &'static str {
         match self {
-            Permission::RemoteInput | Permission::FileAccess | Permission::Clipboard | Permission::Camera => "high",
-            Permission::ScreenView | Permission::Audio | Permission::Notifications | Permission::PersistentSession => "elevated",
+            Permission::RemoteInput
+            | Permission::FileAccess
+            | Permission::Clipboard
+            | Permission::Camera => "high",
+            Permission::ScreenView
+            | Permission::Audio
+            | Permission::Notifications
+            | Permission::PersistentSession => "elevated",
         }
     }
 }
@@ -145,7 +157,10 @@ impl DeviceKind {
     }
 
     pub fn is_android(self) -> bool {
-        matches!(self, DeviceKind::AndroidPhone | DeviceKind::AndroidTablet | DeviceKind::AndroidTv)
+        matches!(
+            self,
+            DeviceKind::AndroidPhone | DeviceKind::AndroidTablet | DeviceKind::AndroidTv
+        )
     }
 }
 
@@ -217,7 +232,12 @@ pub struct FeatureCapability {
 
 impl FeatureCapability {
     pub fn new(id: &str, label: &str, status: SupportStatus, detail: &str) -> Self {
-        Self { id: id.to_string(), label: label.to_string(), status, detail: detail.to_string() }
+        Self {
+            id: id.to_string(),
+            label: label.to_string(),
+            status,
+            detail: detail.to_string(),
+        }
     }
 }
 
@@ -299,22 +319,33 @@ pub struct Device {
 
 impl Device {
     pub fn display_name(&self) -> &str {
-        self.alias.as_deref().filter(|s| !s.trim().is_empty()).unwrap_or(&self.name)
+        self.alias
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or(&self.name)
     }
 
     /// True only when there is an active, non-expired grant for `permission`.
     pub fn has_permission(&self, permission: Permission, now: i64) -> bool {
-        self.permissions.iter().any(|g| g.permission == permission && g.is_active(now))
+        self.permissions
+            .iter()
+            .any(|g| g.permission == permission && g.is_active(now))
     }
 
     /// True if a permission was granted at some point but is now expired.
     pub fn permission_expired(&self, permission: Permission, now: i64) -> bool {
-        self.permissions.iter().any(|g| g.permission == permission && !g.is_active(now))
+        self.permissions
+            .iter()
+            .any(|g| g.permission == permission && !g.is_active(now))
     }
 
     pub fn grant(&mut self, permission: Permission, expires_at: Option<i64>, now: i64) {
         self.permissions.retain(|g| g.permission != permission);
-        self.permissions.push(PermissionGrant { permission, granted_at: now, expires_at });
+        self.permissions.push(PermissionGrant {
+            permission,
+            granted_at: now,
+            expires_at,
+        });
     }
 
     pub fn revoke(&mut self, permission: Permission) {
@@ -483,14 +514,36 @@ mod tests {
 
     fn device() -> Device {
         Device {
-            id: "adb:abc".into(), name: "Pixel".into(), alias: None, kind: DeviceKind::AndroidPhone,
-            transport: Transport::AdbUsb, serial: Some("abc".into()), address: None, online: true,
-            status: DeviceStatus::Online, trust: TrustState::Trusted, trust_basis: "ADB RSA-authorized".into(),
-            fingerprint: None, model: Some("Pixel 8".into()), manufacturer: Some("Google".into()),
-            android_version: Some("15".into()), sdk: Some(35), abi: Some("arm64-v8a".into()), battery: None,
-            screen: None, storage: None, permissions: vec![], clipboard_sync: false, auto_reconnect: false,
-            default_profile_id: None, adb_round_trip_ms: Some(12), last_seen_at: None, first_seen_at: 1,
-            updated_at: 1, last_error: None, capabilities: vec![],
+            id: "adb:abc".into(),
+            name: "Pixel".into(),
+            alias: None,
+            kind: DeviceKind::AndroidPhone,
+            transport: Transport::AdbUsb,
+            serial: Some("abc".into()),
+            address: None,
+            online: true,
+            status: DeviceStatus::Online,
+            trust: TrustState::Trusted,
+            trust_basis: "ADB RSA-authorized".into(),
+            fingerprint: None,
+            model: Some("Pixel 8".into()),
+            manufacturer: Some("Google".into()),
+            android_version: Some("15".into()),
+            sdk: Some(35),
+            abi: Some("arm64-v8a".into()),
+            battery: None,
+            screen: None,
+            storage: None,
+            permissions: vec![],
+            clipboard_sync: false,
+            auto_reconnect: false,
+            default_profile_id: None,
+            adb_round_trip_ms: Some(12),
+            last_seen_at: None,
+            first_seen_at: 1,
+            updated_at: 1,
+            last_error: None,
+            capabilities: vec![],
         }
     }
 

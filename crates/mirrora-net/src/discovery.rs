@@ -75,7 +75,10 @@ pub fn spawn_responder(beacon: DiscoveryBeacon) -> Result<DiscoveryResponder, Ne
 }
 
 /// Bind the discovery responder on a specific UDP port (used by tests).
-pub fn spawn_responder_on(beacon: DiscoveryBeacon, port: u16) -> Result<DiscoveryResponder, NetError> {
+pub fn spawn_responder_on(
+    beacon: DiscoveryBeacon,
+    port: u16,
+) -> Result<DiscoveryResponder, NetError> {
     let std_sock = std::net::UdpSocket::bind((Ipv4Addr::UNSPECIFIED, port))?;
     std_sock.set_nonblocking(true)?;
     let socket = UdpSocket::from_std(std_sock)?;
@@ -102,11 +105,25 @@ pub fn spawn_responder_on(beacon: DiscoveryBeacon, port: u16) -> Result<Discover
 }
 
 /// Broadcast a discovery probe on the given port and collect replies until `timeout` elapses.
-pub async fn discover_on(port: u16, timeout: Duration, exclude_device_id: Option<&str>) -> Result<Vec<DiscoveredPeer>, NetError> {
+pub async fn discover_on(
+    port: u16,
+    timeout: Duration,
+    exclude_device_id: Option<&str>,
+) -> Result<Vec<DiscoveredPeer>, NetError> {
     let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).await?;
     socket.set_broadcast(true)?;
-    let _ = socket.send_to(DISCOVERY_MAGIC.as_bytes(), SocketAddr::from((Ipv4Addr::BROADCAST, port))).await;
-    let _ = socket.send_to(DISCOVERY_MAGIC.as_bytes(), SocketAddr::from((Ipv4Addr::LOCALHOST, port))).await;
+    let _ = socket
+        .send_to(
+            DISCOVERY_MAGIC.as_bytes(),
+            SocketAddr::from((Ipv4Addr::BROADCAST, port)),
+        )
+        .await;
+    let _ = socket
+        .send_to(
+            DISCOVERY_MAGIC.as_bytes(),
+            SocketAddr::from((Ipv4Addr::LOCALHOST, port)),
+        )
+        .await;
 
     let deadline = tokio::time::Instant::now() + timeout;
     let mut peers: Vec<DiscoveredPeer> = Vec::new();
@@ -120,11 +137,20 @@ pub async fn discover_on(port: u16, timeout: Duration, exclude_device_id: Option
         let remaining = deadline - now;
         match tokio::time::timeout(remaining, socket.recv_from(&mut buf)).await {
             Ok(Ok((len, src))) => {
-                let Ok(beacon) = serde_json::from_slice::<DiscoveryBeacon>(&buf[..len]) else { continue };
-                if beacon.v != 1 || beacon.port == 0 || beacon.fingerprint.len() != 64 || beacon.device_id.is_empty() {
+                let Ok(beacon) = serde_json::from_slice::<DiscoveryBeacon>(&buf[..len]) else {
+                    continue;
+                };
+                if beacon.v != 1
+                    || beacon.port == 0
+                    || beacon.fingerprint.len() != 64
+                    || beacon.device_id.is_empty()
+                {
                     continue;
                 }
-                if exclude_device_id.map(|ex| ex == beacon.device_id).unwrap_or(false) {
+                if exclude_device_id
+                    .map(|ex| ex == beacon.device_id)
+                    .unwrap_or(false)
+                {
                     continue;
                 }
                 // Prefer a real LAN address over loopback when the same peer answers both probes.
@@ -155,11 +181,14 @@ pub async fn discover_on(port: u16, timeout: Duration, exclude_device_id: Option
             Err(_) => break,
         }
     }
-    peers.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    peers.sort_by_key(|a| a.name.to_lowercase());
     Ok(peers)
 }
 
-pub async fn discover(timeout: Duration, exclude_device_id: Option<&str>) -> Result<Vec<DiscoveredPeer>, NetError> {
+pub async fn discover(
+    timeout: Duration,
+    exclude_device_id: Option<&str>,
+) -> Result<Vec<DiscoveredPeer>, NetError> {
     discover_on(DISCOVERY_PORT, timeout, exclude_device_id).await
 }
 
@@ -176,18 +205,27 @@ mod tests {
     async fn responder_answers_discovery_and_is_excludable() {
         let port = free_udp_port();
         let beacon = DiscoveryBeacon {
-            v: 1, device_id: "peer-1".into(), name: "Studio PC".into(), platform: "windows".into(),
-            kind: "windows_pc".into(), port: 45823, fingerprint: "ab".repeat(32),
+            v: 1,
+            device_id: "peer-1".into(),
+            name: "Studio PC".into(),
+            platform: "windows".into(),
+            kind: "windows_pc".into(),
+            port: 45823,
+            fingerprint: "ab".repeat(32),
         };
         let responder = spawn_responder_on(beacon, port).unwrap();
-        let peers = discover_on(port, Duration::from_millis(350), Some("someone-else")).await.unwrap();
+        let peers = discover_on(port, Duration::from_millis(350), Some("someone-else"))
+            .await
+            .unwrap();
         assert_eq!(peers.len(), 1);
         assert_eq!(peers[0].name, "Studio PC");
         assert!(!peers[0].address.is_empty());
         assert_eq!(peers[0].host_port(), format!("{}:45823", peers[0].address));
         assert_eq!(peers[0].fingerprint, "ab".repeat(32));
 
-        let excluded = discover_on(port, Duration::from_millis(250), Some("peer-1")).await.unwrap();
+        let excluded = discover_on(port, Duration::from_millis(250), Some("peer-1"))
+            .await
+            .unwrap();
         assert!(excluded.is_empty());
         responder.stop();
     }

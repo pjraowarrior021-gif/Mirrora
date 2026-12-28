@@ -68,7 +68,10 @@ impl Default for AppSettings {
             clipboard_auto_apply: false,
             require_connection_approval: true,
             link_listen_enabled: false,
-            dashboard_layout: DEFAULT_DASHBOARD_LAYOUT.iter().map(|s| s.to_string()).collect(),
+            dashboard_layout: DEFAULT_DASHBOARD_LAYOUT
+                .iter()
+                .map(|s| s.to_string())
+                .collect(),
             dashboard_hidden: Vec::new(),
             sidebar_width: 248,
             default_mirror_profile_id: "builtin-balanced".into(),
@@ -92,7 +95,10 @@ impl AppSettings {
         self.link_listen_enabled = link_running;
         self.sidebar_width = self.sidebar_width.clamp(212, 360);
         self.audit_retention_days = self.audit_retention_days.clamp(1, 365);
-        if !valid_profile_ids.iter().any(|id| id == &self.default_mirror_profile_id) {
+        if !valid_profile_ids
+            .iter()
+            .any(|id| id == &self.default_mirror_profile_id)
+        {
             self.default_mirror_profile_id = "builtin-balanced".into();
         }
         // Dashboard widgets: only known ids, no duplicates.
@@ -112,22 +118,33 @@ impl AppSettings {
             }
         }
         self.dashboard_layout = layout;
-        self.dashboard_hidden.retain(|id| known.contains(&id.as_str()) && !seen.contains(id));
+        self.dashboard_hidden
+            .retain(|id| known.contains(&id.as_str()) && !seen.contains(id));
         self.dashboard_hidden.sort();
         self.dashboard_hidden.dedup();
 
         let name = self.device_name.trim().to_string();
         if name.is_empty() || name.chars().count() > 64 || name.chars().any(|c| c.is_control()) {
-            return Err(coded("invalid_arguments", "Computer name must be 1–64 characters without control characters."));
+            return Err(coded(
+                "invalid_arguments",
+                "Computer name must be 1–64 characters without control characters.",
+            ));
         }
         self.device_name = name;
 
         if self.clipboard_auto_apply && !self.clipboard_sync_enabled {
-            return Err(coded("invalid_arguments", "Clipboard auto-apply requires clipboard exchange to be enabled."));
+            return Err(coded(
+                "invalid_arguments",
+                "Clipboard auto-apply requires clipboard exchange to be enabled.",
+            ));
         }
         let path = self.files_default_remote_path.trim().to_string();
-        if !path.starts_with('/') || path.len() > 512 || path.contains('\n') || path.contains('\0') {
-            return Err(coded("invalid_arguments", "Default device folder must be an absolute path starting with /."));
+        if !path.starts_with('/') || path.len() > 512 || path.contains('\n') || path.contains('\0')
+        {
+            return Err(coded(
+                "invalid_arguments",
+                "Default device folder must be an absolute path starting with /.",
+            ));
         }
         self.files_default_remote_path = path;
         if let Some(dir) = &self.downloads_dir {
@@ -135,7 +152,10 @@ impl AppSettings {
             if trimmed.is_empty() {
                 self.downloads_dir = None;
             } else if !std::path::Path::new(&trimmed).is_absolute() {
-                return Err(coded("invalid_arguments", "Download folder must be an absolute path."));
+                return Err(coded(
+                    "invalid_arguments",
+                    "Download folder must be an absolute path.",
+                ));
             } else {
                 self.downloads_dir = Some(trimmed);
             }
@@ -174,7 +194,10 @@ mod tests {
         s.normalize(&profiles(), false).unwrap();
         assert_eq!(s.theme, "dark");
         assert_eq!(s.sidebar_width, 360);
-        assert!(!s.link_listen_enabled, "listener flag is forced to the real state");
+        assert!(
+            !s.link_listen_enabled,
+            "listener flag is forced to the real state"
+        );
         assert_eq!(s.dashboard_layout, vec!["devices".to_string()]);
         assert!(s.dashboard_hidden.contains(&"quick-actions".to_string()));
         assert!(!s.dashboard_hidden.contains(&"evil-widget".to_string()));

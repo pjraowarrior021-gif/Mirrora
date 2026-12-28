@@ -41,7 +41,10 @@ pub enum TransferDirection {
 
 impl TransferDirection {
     pub fn as_str(self) -> &'static str {
-        match self { TransferDirection::Upload => "upload", TransferDirection::Download => "download" }
+        match self {
+            TransferDirection::Upload => "upload",
+            TransferDirection::Download => "download",
+        }
     }
 }
 
@@ -83,19 +86,51 @@ pub struct TransferSpec {
 
 #[derive(Debug, Clone)]
 pub enum TransferEvent {
-    Started { id: String, total_bytes: u64, resumed_from: u64 },
-    Progress { id: String, transferred_bytes: u64, total_bytes: u64, speed_bps: u64 },
-    Paused { id: String, transferred_bytes: u64, total_bytes: u64 },
-    Completed { id: String, total_bytes: u64, local_sha256: Option<String>, remote_sha256: Option<String>, verified: Option<bool> },
-    Failed { id: String, error: String, transferred_bytes: u64, total_bytes: u64 },
-    Cancelled { id: String, transferred_bytes: u64, total_bytes: u64 },
+    Started {
+        id: String,
+        total_bytes: u64,
+        resumed_from: u64,
+    },
+    Progress {
+        id: String,
+        transferred_bytes: u64,
+        total_bytes: u64,
+        speed_bps: u64,
+    },
+    Paused {
+        id: String,
+        transferred_bytes: u64,
+        total_bytes: u64,
+    },
+    Completed {
+        id: String,
+        total_bytes: u64,
+        local_sha256: Option<String>,
+        remote_sha256: Option<String>,
+        verified: Option<bool>,
+    },
+    Failed {
+        id: String,
+        error: String,
+        transferred_bytes: u64,
+        total_bytes: u64,
+    },
+    Cancelled {
+        id: String,
+        transferred_bytes: u64,
+        total_bytes: u64,
+    },
 }
 
 impl TransferEvent {
     pub fn id(&self) -> &str {
         match self {
-            TransferEvent::Started { id, .. } | TransferEvent::Progress { id, .. } | TransferEvent::Paused { id, .. }
-            | TransferEvent::Completed { id, .. } | TransferEvent::Failed { id, .. } | TransferEvent::Cancelled { id, .. } => id,
+            TransferEvent::Started { id, .. }
+            | TransferEvent::Progress { id, .. }
+            | TransferEvent::Paused { id, .. }
+            | TransferEvent::Completed { id, .. }
+            | TransferEvent::Failed { id, .. }
+            | TransferEvent::Cancelled { id, .. } => id,
         }
     }
 }
@@ -111,7 +146,13 @@ struct TransferControl {
 
 impl TransferControl {
     fn signal(&self) -> Option<Signal> {
-        if self.cancelled.load(Ordering::SeqCst) { Some(Signal::Cancel) } else if self.paused.load(Ordering::SeqCst) { Some(Signal::Pause) } else { None }
+        if self.cancelled.load(Ordering::SeqCst) {
+            Some(Signal::Cancel)
+        } else if self.paused.load(Ordering::SeqCst) {
+            Some(Signal::Pause)
+        } else {
+            None
+        }
     }
     fn set_progress(&self, transferred: u64, total: u64) {
         self.transferred.store(transferred, Ordering::SeqCst);
@@ -120,12 +161,26 @@ impl TransferControl {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Signal { Pause, Cancel }
+enum Signal {
+    Pause,
+    Cancel,
+}
 
 enum Finish {
-    Completed { total: u64, local_sha256: Option<String>, remote_sha256: Option<String>, verified: Option<bool> },
-    Paused { transferred: u64, total: u64 },
-    Cancelled { transferred: u64, total: u64 },
+    Completed {
+        total: u64,
+        local_sha256: Option<String>,
+        remote_sha256: Option<String>,
+        verified: Option<bool>,
+    },
+    Paused {
+        transferred: u64,
+        total: u64,
+    },
+    Cancelled {
+        transferred: u64,
+        total: u64,
+    },
 }
 
 #[derive(Clone)]
@@ -136,7 +191,10 @@ pub struct TransferEngine {
 
 impl TransferEngine {
     pub fn new(adb: AdbClient) -> Self {
-        Self { adb, active: Arc::new(Mutex::new(HashMap::new())) }
+        Self {
+            adb,
+            active: Arc::new(Mutex::new(HashMap::new())),
+        }
     }
 
     pub fn is_active(&self, id: &str) -> bool {
@@ -148,9 +206,15 @@ impl TransferEngine {
     }
 
     /// Queue a new transfer (or resume one). Returns immediately; lifecycle is reported via events.
-    pub fn start(&self, spec: TransferSpec, events: UnboundedSender<TransferEvent>) -> Result<(), TransferError> {
+    pub fn start(
+        &self,
+        spec: TransferSpec,
+        events: UnboundedSender<TransferEvent>,
+    ) -> Result<(), TransferError> {
         if spec.id.is_empty() || spec.serial.is_empty() || spec.remote_path.is_empty() {
-            return Err(TransferError::InvalidSpec("Transfer request is incomplete.".into()));
+            return Err(TransferError::InvalidSpec(
+                "Transfer request is incomplete.".into(),
+            ));
         }
         let control = Arc::new(TransferControl::default());
         {
@@ -167,13 +231,37 @@ impl TransferEngine {
             let total = control.total.load(Ordering::SeqCst);
             let transferred = control.transferred.load(Ordering::SeqCst);
             let event = match outcome {
-                Ok(Finish::Completed { total, local_sha256, remote_sha256, verified }) => {
+                Ok(Finish::Completed {
+                    total,
+                    local_sha256,
+                    remote_sha256,
+                    verified,
+                }) => {
                     control.set_progress(total, total);
-                    TransferEvent::Completed { id: id.clone(), total_bytes: total, local_sha256, remote_sha256, verified }
+                    TransferEvent::Completed {
+                        id: id.clone(),
+                        total_bytes: total,
+                        local_sha256,
+                        remote_sha256,
+                        verified,
+                    }
                 }
-                Ok(Finish::Paused { transferred, total }) => TransferEvent::Paused { id: id.clone(), transferred_bytes: transferred, total_bytes: total },
-                Ok(Finish::Cancelled { transferred, total }) => TransferEvent::Cancelled { id: id.clone(), transferred_bytes: transferred, total_bytes: total },
-                Err(e) => TransferEvent::Failed { id: id.clone(), error: e.to_string(), transferred_bytes: transferred, total_bytes: total },
+                Ok(Finish::Paused { transferred, total }) => TransferEvent::Paused {
+                    id: id.clone(),
+                    transferred_bytes: transferred,
+                    total_bytes: total,
+                },
+                Ok(Finish::Cancelled { transferred, total }) => TransferEvent::Cancelled {
+                    id: id.clone(),
+                    transferred_bytes: transferred,
+                    total_bytes: total,
+                },
+                Err(e) => TransferEvent::Failed {
+                    id: id.clone(),
+                    error: e.to_string(),
+                    transferred_bytes: transferred,
+                    total_bytes: total,
+                },
             };
             let _ = events.send(event);
             engine.active.lock().remove(&id);
@@ -204,7 +292,12 @@ impl TransferEngine {
         }
     }
 
-    async fn run_worker(&self, spec: &TransferSpec, ctl: &Arc<TransferControl>, events: &UnboundedSender<TransferEvent>) -> Result<Finish, TransferError> {
+    async fn run_worker(
+        &self,
+        spec: &TransferSpec,
+        ctl: &Arc<TransferControl>,
+        events: &UnboundedSender<TransferEvent>,
+    ) -> Result<Finish, TransferError> {
         match spec.direction {
             TransferDirection::Upload => self.run_upload(spec, ctl, events).await,
             TransferDirection::Download => self.run_download(spec, ctl, events).await,
@@ -213,7 +306,11 @@ impl TransferEngine {
 
     fn adb_command(&self, args: &[&str]) -> Command {
         let mut cmd = Command::new(self.adb.binary());
-        cmd.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
+        cmd.args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true);
         #[cfg(windows)]
         {
             cmd.creation_flags(0x0800_0000);
@@ -221,25 +318,57 @@ impl TransferEngine {
         cmd
     }
 
-    async fn run_upload(&self, spec: &TransferSpec, ctl: &Arc<TransferControl>, events: &UnboundedSender<TransferEvent>) -> Result<Finish, TransferError> {
-        let meta = tokio::fs::metadata(&spec.local_path).await.map_err(|e| TransferError::Io(format!("Local file is not readable: {e}")))?;
+    async fn run_upload(
+        &self,
+        spec: &TransferSpec,
+        ctl: &Arc<TransferControl>,
+        events: &UnboundedSender<TransferEvent>,
+    ) -> Result<Finish, TransferError> {
+        let meta = tokio::fs::metadata(&spec.local_path)
+            .await
+            .map_err(|e| TransferError::Io(format!("Local file is not readable: {e}")))?;
         if !meta.is_file() {
-            return Err(TransferError::InvalidSpec("Only regular files can be uploaded.".into()));
+            return Err(TransferError::InvalidSpec(
+                "Only regular files can be uploaded.".into(),
+            ));
         }
         let total = meta.len();
         ctl.set_progress(0, total);
         let remote = normalize_remote(&spec.remote_path)?;
         let (parent, _name) = split_remote(&remote)?;
-        let parent_stat = self.adb.remote_stat(&spec.serial, &parent).await.map_err(|e| TransferError::Device(e.to_string()))?;
+        let parent_stat = self
+            .adb
+            .remote_stat(&spec.serial, &parent)
+            .await
+            .map_err(|e| TransferError::Device(e.to_string()))?;
         if !matches!(parent_stat, Some(s) if s.is_dir) {
-            return Err(TransferError::InvalidSpec(format!("Remote destination folder does not exist: {parent}")));
+            return Err(TransferError::InvalidSpec(format!(
+                "Remote destination folder does not exist: {parent}"
+            )));
         }
-        if !spec.overwrite && self.adb.remote_exists(&spec.serial, &remote).await.map_err(|e| TransferError::Device(e.to_string()))? {
-            return Err(TransferError::DestinationExists(format!("A file already exists on the device at {remote}")));
+        if !spec.overwrite
+            && self
+                .adb
+                .remote_exists(&spec.serial, &remote)
+                .await
+                .map_err(|e| TransferError::Device(e.to_string()))?
+        {
+            return Err(TransferError::DestinationExists(format!(
+                "A file already exists on the device at {remote}"
+            )));
         }
         let part = format!("{remote}.mirrora-part");
-        let mut offset: u64 = match self.adb.remote_stat(&spec.serial, &part).await.map_err(|e| TransferError::Device(e.to_string()))? {
-            Some(stat) if stat.is_dir => return Err(TransferError::InvalidSpec("Partial upload path is a directory.".into())),
+        let mut offset: u64 = match self
+            .adb
+            .remote_stat(&spec.serial, &part)
+            .await
+            .map_err(|e| TransferError::Device(e.to_string()))?
+        {
+            Some(stat) if stat.is_dir => {
+                return Err(TransferError::InvalidSpec(
+                    "Partial upload path is a directory.".into(),
+                ))
+            }
             Some(stat) => stat.size,
             None => 0,
         };
@@ -248,12 +377,22 @@ impl TransferEngine {
         }
         let resumed_from = offset;
         ctl.set_progress(offset, total);
-        let _ = events.send(TransferEvent::Started { id: spec.id.clone(), total_bytes: total, resumed_from });
+        let _ = events.send(TransferEvent::Started {
+            id: spec.id.clone(),
+            total_bytes: total,
+            resumed_from,
+        });
 
         if offset < total {
             let script = format!("cat >> {}", shell_quote(&part));
-            let mut child = self.adb_command(&["-s", &spec.serial, "shell", &script]).spawn().map_err(|e| TransferError::Io(format!("Unable to start adb: {e}")))?;
-            let mut stdin = child.stdin.take().ok_or_else(|| TransferError::Protocol("adb stdin pipe unavailable".into()))?;
+            let mut child = self
+                .adb_command(&["-s", &spec.serial, "shell", &script])
+                .spawn()
+                .map_err(|e| TransferError::Io(format!("Unable to start adb: {e}")))?;
+            let mut stdin = child
+                .stdin
+                .take()
+                .ok_or_else(|| TransferError::Protocol("adb stdin pipe unavailable".into()))?;
             let mut file = tokio::fs::File::open(&spec.local_path).await?;
             file.seek(std::io::SeekFrom::Start(offset)).await?;
             let mut buf = vec![0u8; CHUNK];
@@ -297,29 +436,71 @@ impl TransferEngine {
                 let _ = child.start_kill();
                 let _ = child.wait().await;
                 // Bytes still in the pipe are not durable. Re-read the real remote part size.
-                let durable = self.adb.remote_size(&spec.serial, &part).await.ok().flatten().unwrap_or(0).min(total);
+                let durable = self
+                    .adb
+                    .remote_size(&spec.serial, &part)
+                    .await
+                    .ok()
+                    .flatten()
+                    .unwrap_or(0)
+                    .min(total);
                 ctl.transferred.store(durable, Ordering::SeqCst);
                 return match sig {
-                    Signal::Pause => Ok(Finish::Paused { transferred: durable, total }),
+                    Signal::Pause => Ok(Finish::Paused {
+                        transferred: durable,
+                        total,
+                    }),
                     Signal::Cancel => {
-                        let _ = self.adb.shell_script(&spec.serial, &format!("rm -f {}", shell_quote(&part)), Duration::from_secs(10)).await;
-                        Ok(Finish::Cancelled { transferred: 0, total })
+                        let _ = self
+                            .adb
+                            .shell_script(
+                                &spec.serial,
+                                &format!("rm -f {}", shell_quote(&part)),
+                                Duration::from_secs(10),
+                            )
+                            .await;
+                        Ok(Finish::Cancelled {
+                            transferred: 0,
+                            total,
+                        })
                     }
                 };
             }
             drop(stdin);
             let output = child.wait_with_output().await?;
             if !output.status.success() {
-                let err = String::from_utf8_lossy(&output.stderr).trim().chars().take(300).collect::<String>();
+                let err = String::from_utf8_lossy(&output.stderr)
+                    .trim()
+                    .chars()
+                    .take(300)
+                    .collect::<String>();
                 // Correct the progress counter to durable bytes before failing.
-                let durable = self.adb.remote_size(&spec.serial, &part).await.ok().flatten().unwrap_or(0).min(total);
+                let durable = self
+                    .adb
+                    .remote_size(&spec.serial, &part)
+                    .await
+                    .ok()
+                    .flatten()
+                    .unwrap_or(0)
+                    .min(total);
                 ctl.transferred.store(durable, Ordering::SeqCst);
-                return Err(TransferError::Device(if err.is_empty() { format!("Device closed the upload stream (exit {:?}).", output.status.code()) } else { err }));
+                return Err(TransferError::Device(if err.is_empty() {
+                    format!(
+                        "Device closed the upload stream (exit {:?}).",
+                        output.status.code()
+                    )
+                } else {
+                    err
+                }));
             }
         }
 
         // Verify all bytes reached the remote part before committing the file.
-        let remote_part_size = self.adb.remote_size(&spec.serial, &part).await.map_err(|e| TransferError::Device(e.to_string()))?;
+        let remote_part_size = self
+            .adb
+            .remote_size(&spec.serial, &part)
+            .await
+            .map_err(|e| TransferError::Device(e.to_string()))?;
         if remote_part_size != Some(total) {
             return Err(TransferError::Protocol(format!(
                 "Upload size mismatch: expected {total} bytes, device has {}. Pause and resume may recover the transfer.",
@@ -329,42 +510,95 @@ impl TransferEngine {
         let finalize = if spec.overwrite {
             format!("mv -f {} {}", shell_quote(&part), shell_quote(&remote))
         } else {
-            format!("if [ -e {f} ] || [ -L {f} ]; then exit 3; fi; mv {p} {f}", f = shell_quote(&remote), p = shell_quote(&part))
+            format!(
+                "if [ -e {f} ] || [ -L {f} ]; then exit 3; fi; mv {p} {f}",
+                f = shell_quote(&remote),
+                p = shell_quote(&part)
+            )
         };
-        let out = self.adb.shell_script(&spec.serial, &finalize, Duration::from_secs(30)).await.map_err(|e| TransferError::Device(e.to_string()))?;
+        let out = self
+            .adb
+            .shell_script(&spec.serial, &finalize, Duration::from_secs(30))
+            .await
+            .map_err(|e| TransferError::Device(e.to_string()))?;
         if out.exit_code == 3 {
-            return Err(TransferError::DestinationExists(format!("A file already exists on the device at {remote}")));
+            return Err(TransferError::DestinationExists(format!(
+                "A file already exists on the device at {remote}"
+            )));
         }
         if out.exit_code != 0 {
-            return Err(TransferError::Device(format!("Unable to finalize upload: {}", out.combined())));
+            return Err(TransferError::Device(format!(
+                "Unable to finalize upload: {}",
+                out.combined()
+            )));
         }
 
         let local_hash = hash_file_async(spec.local_path.clone()).await?;
         let remote_hash = self.adb.remote_sha256(&spec.serial, &remote).await;
         let verified = remote_hash.as_ref().map(|b| *b == local_hash);
         ctl.set_progress(total, total);
-        Ok(Finish::Completed { total, local_sha256: Some(local_hash), remote_sha256: remote_hash, verified })
+        Ok(Finish::Completed {
+            total,
+            local_sha256: Some(local_hash),
+            remote_sha256: remote_hash,
+            verified,
+        })
     }
 
-    async fn run_download(&self, spec: &TransferSpec, ctl: &Arc<TransferControl>, events: &UnboundedSender<TransferEvent>) -> Result<Finish, TransferError> {
+    async fn run_download(
+        &self,
+        spec: &TransferSpec,
+        ctl: &Arc<TransferControl>,
+        events: &UnboundedSender<TransferEvent>,
+    ) -> Result<Finish, TransferError> {
         let remote = normalize_remote(&spec.remote_path)?;
-        let stat = self.adb.remote_stat(&spec.serial, &remote).await.map_err(|e| TransferError::Device(e.to_string()))?
-            .ok_or_else(|| TransferError::InvalidSpec(format!("Remote file does not exist: {remote}")))?;
+        let stat = self
+            .adb
+            .remote_stat(&spec.serial, &remote)
+            .await
+            .map_err(|e| TransferError::Device(e.to_string()))?
+            .ok_or_else(|| {
+                TransferError::InvalidSpec(format!("Remote file does not exist: {remote}"))
+            })?;
         if !stat.is_file {
-            return Err(TransferError::InvalidSpec("Only regular remote files can be downloaded.".into()));
+            return Err(TransferError::InvalidSpec(
+                "Only regular remote files can be downloaded.".into(),
+            ));
         }
         let total = stat.size;
         ctl.set_progress(0, total);
-        let file_name = spec.local_path.file_name().map(|n| n.to_string_lossy().to_string()).ok_or_else(|| TransferError::InvalidSpec("Local destination filename is missing.".into()))?;
-        let parent = spec.local_path.parent().filter(|p| !p.as_os_str().is_empty()).map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from("."));
+        let file_name = spec
+            .local_path
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .ok_or_else(|| {
+                TransferError::InvalidSpec("Local destination filename is missing.".into())
+            })?;
+        let parent = spec
+            .local_path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| PathBuf::from("."));
         tokio::fs::create_dir_all(&parent).await?;
-        if !spec.overwrite && tokio::fs::try_exists(&spec.local_path).await.unwrap_or(false) {
-            return Err(TransferError::DestinationExists(format!("A local file already exists at {}", spec.local_path.display())));
+        if !spec.overwrite
+            && tokio::fs::try_exists(&spec.local_path)
+                .await
+                .unwrap_or(false)
+        {
+            return Err(TransferError::DestinationExists(format!(
+                "A local file already exists at {}",
+                spec.local_path.display()
+            )));
         }
         let part = parent.join(format!(".{file_name}.mirrora-part"));
         let mut offset: u64 = match tokio::fs::metadata(&part).await {
             Ok(m) if m.is_file() => m.len(),
-            Ok(_) => return Err(TransferError::InvalidSpec("Partial download path is not a file.".into())),
+            Ok(_) => {
+                return Err(TransferError::InvalidSpec(
+                    "Partial download path is not a file.".into(),
+                ))
+            }
             Err(_) => 0,
         };
         if offset > total {
@@ -372,7 +606,11 @@ impl TransferEngine {
         }
         let resumed_from = offset;
         ctl.set_progress(offset, total);
-        let _ = events.send(TransferEvent::Started { id: spec.id.clone(), total_bytes: total, resumed_from });
+        let _ = events.send(TransferEvent::Started {
+            id: spec.id.clone(),
+            total_bytes: total,
+            resumed_from,
+        });
 
         if offset < total {
             let script = if offset == 0 {
@@ -380,9 +618,19 @@ impl TransferEngine {
             } else {
                 format!("tail -c +{} {}", offset + 1, shell_quote(&remote))
             };
-            let mut child = self.adb_command(&["-s", &spec.serial, "exec-out", &script]).spawn().map_err(|e| TransferError::Io(format!("Unable to start adb: {e}")))?;
-            let mut stdout = child.stdout.take().ok_or_else(|| TransferError::Protocol("adb stdout pipe unavailable".into()))?;
-            let mut out = tokio::fs::OpenOptions::new().create(true).append(true).open(&part).await?;
+            let mut child = self
+                .adb_command(&["-s", &spec.serial, "exec-out", &script])
+                .spawn()
+                .map_err(|e| TransferError::Io(format!("Unable to start adb: {e}")))?;
+            let mut stdout = child
+                .stdout
+                .take()
+                .ok_or_else(|| TransferError::Protocol("adb stdout pipe unavailable".into()))?;
+            let mut out = tokio::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&part)
+                .await?;
             let mut buf = vec![0u8; CHUNK];
             let mut emitter = Emitter::new(events, spec.id.clone(), total);
             let mut stop: Option<Signal> = None;
@@ -406,8 +654,13 @@ impl TransferEngine {
                 };
                 let n = match read_res {
                     Ok(Ok(n)) => n,
-                    Ok(Err(e)) => return Err(TransferError::Io(format!("Download stream failed: {e}"))),
-                    Err(Some(sig)) => { stop = Some(sig); break; }
+                    Ok(Err(e)) => {
+                        return Err(TransferError::Io(format!("Download stream failed: {e}")))
+                    }
+                    Err(Some(sig)) => {
+                        stop = Some(sig);
+                        break;
+                    }
                     Err(None) => continue,
                 };
                 if n == 0 {
@@ -418,7 +671,9 @@ impl TransferEngine {
                     let _ = child.start_kill();
                     let _ = child.wait().await;
                     let _ = out.flush().await;
-                    return Err(TransferError::Protocol("The remote file changed while it was being downloaded.".into()));
+                    return Err(TransferError::Protocol(
+                        "The remote file changed while it was being downloaded.".into(),
+                    ));
                 }
                 out.write_all(&buf[..n]).await?;
                 offset += n as u64;
@@ -433,13 +688,23 @@ impl TransferEngine {
                 let _ = out.flush().await;
                 let _ = out.sync_all().await;
                 drop(out);
-                let durable = tokio::fs::metadata(&part).await.map(|m| m.len()).unwrap_or(0).min(total);
+                let durable = tokio::fs::metadata(&part)
+                    .await
+                    .map(|m| m.len())
+                    .unwrap_or(0)
+                    .min(total);
                 ctl.transferred.store(durable, Ordering::SeqCst);
                 return match sig {
-                    Signal::Pause => Ok(Finish::Paused { transferred: durable, total }),
+                    Signal::Pause => Ok(Finish::Paused {
+                        transferred: durable,
+                        total,
+                    }),
                     Signal::Cancel => {
                         let _ = tokio::fs::remove_file(&part).await;
-                        Ok(Finish::Cancelled { transferred: 0, total })
+                        Ok(Finish::Cancelled {
+                            transferred: 0,
+                            total,
+                        })
                     }
                 };
             }
@@ -448,22 +713,46 @@ impl TransferEngine {
             out.sync_all().await?;
             drop(out);
             if !output.status.success() {
-                let err = String::from_utf8_lossy(&output.stderr).trim().chars().take(300).collect::<String>();
-                let durable = tokio::fs::metadata(&part).await.map(|m| m.len()).unwrap_or(0).min(total);
+                let err = String::from_utf8_lossy(&output.stderr)
+                    .trim()
+                    .chars()
+                    .take(300)
+                    .collect::<String>();
+                let durable = tokio::fs::metadata(&part)
+                    .await
+                    .map(|m| m.len())
+                    .unwrap_or(0)
+                    .min(total);
                 ctl.transferred.store(durable, Ordering::SeqCst);
-                return Err(TransferError::Device(if err.is_empty() { format!("Device closed the download stream (exit {:?}).", output.status.code()) } else { err }));
+                return Err(TransferError::Device(if err.is_empty() {
+                    format!(
+                        "Device closed the download stream (exit {:?}).",
+                        output.status.code()
+                    )
+                } else {
+                    err
+                }));
             }
         }
 
-        let part_len = tokio::fs::metadata(&part).await.map(|m| m.len()).unwrap_or(0);
+        let part_len = tokio::fs::metadata(&part)
+            .await
+            .map(|m| m.len())
+            .unwrap_or(0);
         if part_len != total {
             return Err(TransferError::Protocol(format!("Download ended early: expected {total} bytes, received {part_len}. The partial file is kept so the transfer can be resumed.")));
         }
-        if tokio::fs::try_exists(&spec.local_path).await.unwrap_or(false) {
+        if tokio::fs::try_exists(&spec.local_path)
+            .await
+            .unwrap_or(false)
+        {
             if spec.overwrite {
                 tokio::fs::remove_file(&spec.local_path).await?;
             } else {
-                return Err(TransferError::DestinationExists(format!("A local file already exists at {}", spec.local_path.display())));
+                return Err(TransferError::DestinationExists(format!(
+                    "A local file already exists at {}",
+                    spec.local_path.display()
+                )));
             }
         }
         tokio::fs::rename(&part, &spec.local_path).await?;
@@ -472,7 +761,12 @@ impl TransferEngine {
         let remote_hash = self.adb.remote_sha256(&spec.serial, &remote).await;
         let verified = remote_hash.as_ref().map(|b| *b == local_hash);
         ctl.set_progress(total, total);
-        Ok(Finish::Completed { total, local_sha256: Some(local_hash), remote_sha256: remote_hash, verified })
+        Ok(Finish::Completed {
+            total,
+            local_sha256: Some(local_hash),
+            remote_sha256: remote_hash,
+            verified,
+        })
     }
 }
 
@@ -488,7 +782,14 @@ struct Emitter<'a> {
 impl<'a> Emitter<'a> {
     fn new(events: &'a UnboundedSender<TransferEvent>, id: String, total: u64) -> Self {
         let now = Instant::now();
-        Self { events, id, total, last_emit: now - PROGRESS_INTERVAL, last_bytes: 0, last_time: now }
+        Self {
+            events,
+            id,
+            total,
+            last_emit: now - PROGRESS_INTERVAL,
+            last_bytes: 0,
+            last_time: now,
+        }
     }
 
     fn progress(&mut self, bytes: u64) {
@@ -501,7 +802,12 @@ impl<'a> Emitter<'a> {
         self.last_emit = now;
         self.last_bytes = bytes;
         self.last_time = now;
-        let _ = self.events.send(TransferEvent::Progress { id: self.id.clone(), transferred_bytes: bytes, total_bytes: self.total, speed_bps: speed });
+        let _ = self.events.send(TransferEvent::Progress {
+            id: self.id.clone(),
+            transferred_bytes: bytes,
+            total_bytes: self.total,
+            speed_bps: speed,
+        });
     }
 }
 
@@ -513,26 +819,38 @@ pub async fn hash_file_async(path: PathBuf) -> Result<String, TransferError> {
 
 pub fn hash_file(path: &Path) -> Result<String, TransferError> {
     use std::io::Read;
-    let mut file = std::fs::File::open(path).map_err(|e| TransferError::Io(format!("Unable to open {} for hashing: {e}", path.display())))?;
+    let mut file = std::fs::File::open(path).map_err(|e| {
+        TransferError::Io(format!(
+            "Unable to open {} for hashing: {e}",
+            path.display()
+        ))
+    })?;
     let mut hasher = Sha256::new();
     let mut buf = vec![0u8; 1024 * 1024];
     loop {
-        let n = file.read(&mut buf).map_err(|e| TransferError::Io(format!("Unable to hash {}: {e}", path.display())))?;
-        if n == 0 { break; }
+        let n = file
+            .read(&mut buf)
+            .map_err(|e| TransferError::Io(format!("Unable to hash {}: {e}", path.display())))?;
+        if n == 0 {
+            break;
+        }
         hasher.update(&buf[..n]);
     }
     Ok(hex::encode(hasher.finalize()))
 }
 
 fn normalize_remote(path: &str) -> Result<String, TransferError> {
-    mirrora_adb::adb::normalize_remote_path(path).map_err(|e| TransferError::InvalidSpec(e.to_string()))
+    mirrora_adb::adb::normalize_remote_path(path)
+        .map_err(|e| TransferError::InvalidSpec(e.to_string()))
 }
 
 fn split_remote(remote: &str) -> Result<(String, String), TransferError> {
     match remote.rsplit_once('/') {
         Some(("", name)) => Ok(("/".into(), name.to_string())),
         Some((parent, name)) => Ok((parent.to_string(), name.to_string())),
-        None => Err(TransferError::InvalidSpec("Remote path must be absolute.".into())),
+        None => Err(TransferError::InvalidSpec(
+            "Remote path must be absolute.".into(),
+        )),
     }
 }
 
@@ -547,7 +865,10 @@ pub fn unique_local_path(dir: &Path, file_name: &str) -> PathBuf {
         _ => (file_name.to_string(), None),
     };
     for i in 1..=9999 {
-        let name = match &ext { Some(e) => format!("{stem} ({i}).{e}"), None => format!("{stem} ({i})") };
+        let name = match &ext {
+            Some(e) => format!("{stem} ({i}).{e}"),
+            None => format!("{stem} ({i})"),
+        };
         let p = dir.join(name);
         if !p.exists() {
             return p;
@@ -560,7 +881,13 @@ pub fn unique_local_path(dir: &Path, file_name: &str) -> PathBuf {
 /// Build a non-conflicting remote filename candidate. The backend verifies availability with
 /// `AdbClient::remote_exists` before using it (this helper performs no I/O).
 pub fn numbered_remote_candidate(dir: &str, file_name: &str, index: u32) -> String {
-    let join = |name: &str| if dir.ends_with('/') { format!("{dir}{name}") } else { format!("{dir}/{name}") };
+    let join = |name: &str| {
+        if dir.ends_with('/') {
+            format!("{dir}{name}")
+        } else {
+            format!("{dir}/{name}")
+        }
+    };
     if index == 0 {
         return join(file_name);
     }
@@ -576,7 +903,9 @@ pub fn numbered_remote_candidate(dir: &str, file_name: &str, index: u32) -> Stri
 
 /// Remove abandoned `.mirrora-part` temporary transfer files older than `max_age`.
 pub fn cleanup_stale_local_parts(dir: &Path, max_age: Duration) -> usize {
-    let Ok(entries) = std::fs::read_dir(dir) else { return 0 };
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return 0;
+    };
     let now = std::time::SystemTime::now();
     let mut removed = 0usize;
     for entry in entries.flatten() {
@@ -608,7 +937,12 @@ mod tests {
 
     #[test]
     fn emits_expected_event_ids_and_serde_shapes() {
-        let ev = TransferEvent::Progress { id: "t1".into(), transferred_bytes: 10, total_bytes: 100, speed_bps: 5 };
+        let ev = TransferEvent::Progress {
+            id: "t1".into(),
+            transferred_bytes: 10,
+            total_bytes: 100,
+            speed_bps: 5,
+        };
         assert_eq!(ev.id(), "t1");
         let dir = TransferDirection::Upload;
         assert_eq!(serde_json::to_string(&dir).unwrap(), "\"upload\"");
@@ -616,14 +950,21 @@ mod tests {
 
     #[test]
     fn splits_remote_paths() {
-        assert_eq!(split_remote("/sdcard/a.txt").unwrap(), ("/sdcard".into(), "a.txt".into()));
-        assert_eq!(split_remote("/a.txt").unwrap(), ("/".into(), "a.txt".into()));
+        assert_eq!(
+            split_remote("/sdcard/a.txt").unwrap(),
+            ("/sdcard".into(), "a.txt".into())
+        );
+        assert_eq!(
+            split_remote("/a.txt").unwrap(),
+            ("/".into(), "a.txt".into())
+        );
         assert!(split_remote("relative.txt").is_err());
     }
 
     #[test]
     fn unique_local_path_avoids_overwrite() {
-        let dir = std::env::temp_dir().join(format!("mirrora-unique-test-{}", uuid::Uuid::new_v4()));
+        let dir =
+            std::env::temp_dir().join(format!("mirrora-unique-test-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let first = unique_local_path(&dir, "photo.jpg");
         assert_eq!(first.file_name().unwrap(), "photo.jpg");
@@ -641,9 +982,13 @@ mod tests {
 
     #[test]
     fn hash_file_matches_known_sha256() {
-        let p = std::env::temp_dir().join(format!("mirrora-hash-test-{}.txt", uuid::Uuid::new_v4()));
+        let p =
+            std::env::temp_dir().join(format!("mirrora-hash-test-{}.txt", uuid::Uuid::new_v4()));
         std::fs::write(&p, b"abc").unwrap();
-        assert_eq!(hash_file(&p).unwrap(), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        assert_eq!(
+            hash_file(&p).unwrap(),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
         let _ = std::fs::remove_file(p);
     }
 

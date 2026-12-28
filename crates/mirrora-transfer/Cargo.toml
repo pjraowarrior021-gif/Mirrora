@@ -9,7 +9,6 @@ description = "Resumable verified ADB file transfers and the encrypted MIRRORA V
 mirrora-core = { path = "../mirrora-core" }
 mirrora-adb = { path = "../mirrora-adb" }
 serde.workspace = true
-serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 sha2.workspace = true
@@ -21,3 +20,4 @@ aes-gcm = "0.10"
 
 [dev-dependencies]
 tokio = { workspace = true }
+serde_json.workspace = true

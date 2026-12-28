@@ -34,16 +34,23 @@ fn validate_text(text: &str) -> AppResult<String> {
         return Err(coded("invalid_arguments", "Clipboard text is empty."));
     }
     if text.len() > mirrora_net::MAX_CLIPBOARD_BYTES {
-        return Err(coded("too_large", "Clipboard text exceeds the 64 KB Link limit."));
+        return Err(coded(
+            "too_large",
+            "Clipboard text exceeds the 64 KB Link limit.",
+        ));
     }
     if text.contains('\0') {
-        return Err(coded("invalid_arguments", "Clipboard text contains unsupported control characters."));
+        return Err(coded(
+            "invalid_arguments",
+            "Clipboard text contains unsupported control characters.",
+        ));
     }
     Ok(text.to_string())
 }
 
 fn encrypt_text(key: &[u8; 32], plaintext: &str) -> AppResult<String> {
-    let cipher = Aes256Gcm::new_from_slice(key).map_err(|_| coded("internal", "Invalid clipboard encryption key."))?;
+    let cipher = Aes256Gcm::new_from_slice(key)
+        .map_err(|_| coded("internal", "Invalid clipboard encryption key."))?;
     let mut nonce_bytes = [0u8; 12];
     rand::rngs::OsRng.fill_bytes(&mut nonce_bytes);
     let nonce = Nonce::from_slice(&nonce_bytes);
@@ -53,7 +60,10 @@ fn encrypt_text(key: &[u8; 32], plaintext: &str) -> AppResult<String> {
     let mut blob = Vec::with_capacity(12 + ct.len());
     blob.extend_from_slice(&nonce_bytes);
     blob.extend_from_slice(&ct);
-    Ok(format!("{ENC_PREFIX}{}", base64::engine::general_purpose::STANDARD_NO_PAD.encode(blob)))
+    Ok(format!(
+        "{ENC_PREFIX}{}",
+        base64::engine::general_purpose::STANDARD_NO_PAD.encode(blob)
+    ))
 }
 
 fn decrypt_text(key: Option<&[u8; 32]>, stored: &str) -> String {
@@ -75,7 +85,8 @@ fn decrypt_text(key: Option<&[u8; 32]>, stored: &str) -> String {
     };
     let nonce = Nonce::from_slice(&blob[..12]);
     match cipher.decrypt(nonce, &blob[12..]) {
-        Ok(pt) => String::from_utf8(pt).unwrap_or_else(|_| "[Invalid UTF-8 in clipboard item]".to_string()),
+        Ok(pt) => String::from_utf8(pt)
+            .unwrap_or_else(|_| "[Invalid UTF-8 in clipboard item]".to_string()),
         Err(_) => "[Unable to decrypt clipboard item]".to_string(),
     }
 }
@@ -89,7 +100,7 @@ pub fn list_with_key(db: &crate::db::Db, key: Option<&[u8; 32]>) -> AppResult<Ve
     for entry in &mut list {
         entry.text = decrypt_text(key, &entry.text);
     }
-    list.sort_by(|a, b| b.ts.cmp(&a.ts));
+    list.sort_by_key(|a| std::cmp::Reverse(a.ts));
     list.truncate(MAX_HISTORY);
     Ok(list)
 }
@@ -106,7 +117,10 @@ pub fn migrate_plaintext_entries(db: &crate::db::Db, key: &[u8; 32]) -> usize {
         }
         if let Ok(encrypted) = encrypt_text(key, &entry.text) {
             entry.text = encrypted;
-            if db.put_json("clipboard_history", &entry.id, &entry, "ts").is_ok() {
+            if db
+                .put_json("clipboard_history", &entry.id, &entry, "ts")
+                .is_ok()
+            {
                 migrated += 1;
             }
         }
@@ -115,15 +129,25 @@ pub fn migrate_plaintext_entries(db: &crate::db::Db, key: &[u8; 32]) -> usize {
 }
 
 fn insert(app: &AppHandle, state: &AppState, entry: &ClipboardEntry) -> AppResult<()> {
-    let key = state
-        .clipboard_key
-        .as_ref()
-        .ok_or_else(|| coded("secret_store_unavailable", "Windows Credential Manager is unavailable; refusing to store clipboard text unencrypted."))?;
+    let key = state.clipboard_key.as_ref().ok_or_else(|| {
+        coded(
+            "secret_store_unavailable",
+            format!(
+                "{} is unavailable; refusing to store clipboard text unencrypted.",
+                crate::state::credential_store_name()
+            ),
+        )
+    })?;
     let mut stored = entry.clone();
     stored.text = encrypt_text(key, &entry.text)?;
-    state.db.put_json("clipboard_history", &stored.id, &stored, "ts")?;
+    state
+        .db
+        .put_json("clipboard_history", &stored.id, &stored, "ts")?;
     // Trim old history beyond the cap.
-    if let Ok(all) = state.db.list_json::<ClipboardEntry>("clipboard_history", "ts DESC") {
+    if let Ok(all) = state
+        .db
+        .list_json::<ClipboardEntry>("clipboard_history", "ts DESC")
+    {
         for old in all.into_iter().skip(MAX_HISTORY) {
             let _ = state.db.delete_row("clipboard_history", &old.id);
         }
@@ -150,7 +174,13 @@ pub fn save_local(app: &AppHandle, state: &AppState, text: String) -> AppResult<
     Ok(entry)
 }
 
-pub fn store_sent(app: &AppHandle, state: &AppState, device_id: &str, device_name: &str, text: String) -> AppResult<ClipboardEntry> {
+pub fn store_sent(
+    app: &AppHandle,
+    state: &AppState,
+    device_id: &str,
+    device_name: &str,
+    text: String,
+) -> AppResult<ClipboardEntry> {
     let text = validate_text(&text)?;
     let entry = ClipboardEntry {
         id: new_id(),
@@ -168,7 +198,15 @@ pub fn store_sent(app: &AppHandle, state: &AppState, device_id: &str, device_nam
     Ok(entry)
 }
 
-pub fn store_received(app: &AppHandle, state: &AppState, device_id: &str, device_name: &str, text: String, mime: String, applied: bool) -> AppResult<ClipboardEntry> {
+pub fn store_received(
+    app: &AppHandle,
+    state: &AppState,
+    device_id: &str,
+    device_name: &str,
+    text: String,
+    mime: String,
+    applied: bool,
+) -> AppResult<ClipboardEntry> {
     let text = validate_text(&text)?;
     let entry = ClipboardEntry {
         id: new_id(),
@@ -178,7 +216,11 @@ pub fn store_received(app: &AppHandle, state: &AppState, device_id: &str, device
         device_id: Some(device_id.to_string()),
         device_name: Some(device_name.to_string()),
         text,
-        mime: if mime.is_empty() { "text/plain".into() } else { mime },
+        mime: if mime.is_empty() {
+            "text/plain".into()
+        } else {
+            mime
+        },
         applied,
     };
     insert(app, state, &entry)?;
@@ -198,7 +240,14 @@ pub fn clear(app: &AppHandle, state: &AppState) -> AppResult<()> {
         state.db.delete_row("clipboard_history", &entry.id)?;
     }
     *state.last_clipboard.lock() = None;
-    state.audit(app, "clipboard", "info", "You", "Clipboard history cleared", "All local clipboard history entries were deleted.");
+    state.audit(
+        app,
+        "clipboard",
+        "info",
+        "You",
+        "Clipboard history cleared",
+        "All local clipboard history entries were deleted.",
+    );
     let _ = app.emit("clipboard-updated", ());
     Ok(())
 }
@@ -219,7 +268,10 @@ mod tests {
         let wrong = [0x99u8; 32];
         assert_ne!(decrypt_text(Some(&wrong), &enc), secret);
         // Legacy plaintext row stays readable.
-        assert_eq!(decrypt_text(Some(&key), "legacy plain text"), "legacy plain text");
+        assert_eq!(
+            decrypt_text(Some(&key), "legacy plain text"),
+            "legacy plain text"
+        );
     }
 
     #[test]
@@ -237,10 +289,13 @@ mod tests {
             mime: "text/plain".into(),
             applied: true,
         };
-        db.put_json("clipboard_history", &legacy.id, &legacy, "ts").unwrap();
+        db.put_json("clipboard_history", &legacy.id, &legacy, "ts")
+            .unwrap();
         let count = migrate_plaintext_entries(&db, &key);
         assert_eq!(count, 1);
-        let raw = db.list_json::<ClipboardEntry>("clipboard_history", "ts DESC").unwrap();
+        let raw = db
+            .list_json::<ClipboardEntry>("clipboard_history", "ts DESC")
+            .unwrap();
         assert!(raw[0].text.starts_with(ENC_PREFIX));
         assert!(!raw[0].text.contains("old-secret-token"));
         let dec = list_with_key(&db, Some(&key)).unwrap();

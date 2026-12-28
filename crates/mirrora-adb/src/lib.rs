@@ -129,7 +129,11 @@ pub fn find_on_path(name: &str) -> Option<PathBuf> {
     let mut extensions: Vec<String> = Vec::new();
     if cfg!(windows) {
         if let Ok(pathext) = std::env::var("PATHEXT") {
-            extensions = pathext.split(';').filter(|s| !s.is_empty()).map(|s| s.to_ascii_lowercase()).collect();
+            extensions = pathext
+                .split(';')
+                .filter(|s| !s.is_empty())
+                .map(|s| s.to_ascii_lowercase())
+                .collect();
         }
         if extensions.is_empty() {
             extensions = vec![".exe".into(), ".cmd".into(), ".bat".into()];
@@ -174,20 +178,46 @@ pub fn hidden_command(program: impl AsRef<std::ffi::OsStr>) -> Command {
 }
 
 /// Probe a local tool for the About/Tooling screens. Never fabricates availability.
-pub fn probe_tool(name: &str, env_var: &str, version_args: &[&str], purpose: &str, license: &str, note: &str) -> ToolInfo {
+pub fn probe_tool(
+    name: &str,
+    env_var: &str,
+    version_args: &[&str],
+    purpose: &str,
+    license: &str,
+    note: &str,
+) -> ToolInfo {
     let path = resolve_tool(name, env_var);
     let Some(path) = path else {
         return ToolInfo {
-            name: name.into(), purpose: purpose.into(), path: None, version: None, available: false,
-            license: license.into(), note: note.into(),
+            name: name.into(),
+            purpose: purpose.into(),
+            path: None,
+            version: None,
+            available: false,
+            license: license.into(),
+            note: note.into(),
         };
     };
     let output = hidden_command(&path).args(version_args).output().ok();
     let version = output.and_then(|o| {
-        let text = if o.stdout.is_empty() { String::from_utf8_lossy(&o.stderr).to_string() } else { String::from_utf8_lossy(&o.stdout).to_string() };
-        text.lines().find(|l| !l.trim().is_empty()).map(|l| l.trim().chars().take(140).collect::<String>())
+        let text = if o.stdout.is_empty() {
+            String::from_utf8_lossy(&o.stderr).to_string()
+        } else {
+            String::from_utf8_lossy(&o.stdout).to_string()
+        };
+        text.lines()
+            .find(|l| !l.trim().is_empty())
+            .map(|l| l.trim().chars().take(140).collect::<String>())
     });
-    ToolInfo { name: name.into(), purpose: purpose.into(), path: Some(path.to_string_lossy().to_string()), version, available: true, license: license.into(), note: note.into() }
+    ToolInfo {
+        name: name.into(),
+        purpose: purpose.into(),
+        path: Some(path.to_string_lossy().to_string()),
+        version,
+        available: true,
+        license: license.into(),
+        note: note.into(),
+    }
 }
 
 /// Best-effort primary IPv4 LAN addresses (no packets are sent by UDP `connect`).

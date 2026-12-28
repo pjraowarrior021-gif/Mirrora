@@ -8,10 +8,10 @@ use crate::devices;
 use crate::error::{coded, AppResult};
 use crate::mirror;
 use crate::state::AppState;
+pub use mirrora_automation::EventKind;
 use mirrora_automation::{
     evaluate_conditions, templates, Action, ConditionContext, Workflow, WorkflowEvent,
 };
-pub use mirrora_automation::EventKind;
 use mirrora_core::{new_id, now_ms, TrustState};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -50,7 +50,7 @@ fn emit_run(app: &AppHandle, run: &WorkflowRun) {
 
 fn prune_runs(db: &crate::db::Db) {
     if let Ok(mut runs) = db.list_json::<WorkflowRun>("workflow_runs", "ts DESC") {
-        runs.sort_by(|a, b| b.started_at.cmp(&a.started_at));
+        runs.sort_by_key(|a| std::cmp::Reverse(a.started_at));
         for old in runs.into_iter().skip(200) {
             let _ = db.delete_row("workflow_runs", &old.id);
         }
@@ -82,7 +82,7 @@ pub fn seed_templates(db: &crate::db::Db) -> AppResult<()> {
 
 pub fn list_workflows(db: &crate::db::Db) -> AppResult<Vec<Workflow>> {
     let mut list: Vec<Workflow> = db.list_json("workflows", "updated_at DESC")?;
-    list.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    list.sort_by_key(|a| a.name.to_lowercase());
     Ok(list)
 }
 
@@ -98,13 +98,20 @@ fn validate_references(state: &AppState, wf: &Workflow) -> AppResult<()> {
         match action {
             Action::ApplyProfile { profile_id, .. } => {
                 if !known(profile_id) {
-                    return Err(coded("invalid_arguments", format!("Unknown mirror profile: {profile_id}")));
+                    return Err(coded(
+                        "invalid_arguments",
+                        format!("Unknown mirror profile: {profile_id}"),
+                    ));
                 }
             }
-            Action::StartMirror { profile_id: Some(pid), .. } => {
-                if !known(pid) {
-                    return Err(coded("invalid_arguments", format!("Unknown mirror profile: {pid}")));
-                }
+            Action::StartMirror {
+                profile_id: Some(pid),
+                ..
+            } if !known(pid) => {
+                return Err(coded(
+                    "invalid_arguments",
+                    format!("Unknown mirror profile: {pid}"),
+                ));
             }
             _ => {}
         }
@@ -116,7 +123,8 @@ pub fn save_workflow(app: &AppHandle, state: &AppState, input: Workflow) -> AppR
     let mut wf = input;
     wf.name = wf.name.trim().to_string();
     wf.description = wf.description.trim().to_string();
-    wf.validate().map_err(|e| coded("invalid_arguments", e.to_string()))?;
+    wf.validate()
+        .map_err(|e| coded("invalid_arguments", e.to_string()))?;
     validate_references(state, &wf)?;
     let now = now_ms();
     if wf.id.trim().is_empty() {
@@ -131,7 +139,18 @@ pub fn save_workflow(app: &AppHandle, state: &AppState, input: Workflow) -> AppR
     }
     wf.updated_at = now;
     state.db.put_json("workflows", &wf.id, &wf, "updated_at")?;
-    state.audit(app, "automation", "info", "You", "Workflow saved", &format!("Workflow “{}” was saved ({}).", wf.name, if wf.enabled { "enabled" } else { "disabled" }));
+    state.audit(
+        app,
+        "automation",
+        "info",
+        "You",
+        "Workflow saved",
+        &format!(
+            "Workflow “{}” was saved ({}).",
+            wf.name,
+            if wf.enabled { "enabled" } else { "disabled" }
+        ),
+    );
     let _ = app.emit("workflows-changed", ());
     Ok(wf)
 }
@@ -139,24 +158,51 @@ pub fn save_workflow(app: &AppHandle, state: &AppState, input: Workflow) -> AppR
 pub fn delete_workflow(app: &AppHandle, state: &AppState, id: &str) -> AppResult<()> {
     let wf = get_workflow(&state.db, id)?;
     state.db.delete_row("workflows", id)?;
-    state.audit(app, "automation", "info", "You", "Workflow deleted", &format!("Workflow “{}” was deleted.", wf.name));
+    state.audit(
+        app,
+        "automation",
+        "info",
+        "You",
+        "Workflow deleted",
+        &format!("Workflow “{}” was deleted.", wf.name),
+    );
     let _ = app.emit("workflows-changed", ());
     Ok(())
 }
 
-pub fn toggle_workflow(app: &AppHandle, state: &AppState, id: &str, enabled: bool) -> AppResult<Workflow> {
+pub fn toggle_workflow(
+    app: &AppHandle,
+    state: &AppState,
+    id: &str,
+    enabled: bool,
+) -> AppResult<Workflow> {
     let mut wf = get_workflow(&state.db, id)?;
     wf.enabled = enabled;
     wf.updated_at = now_ms();
     state.db.put_json("workflows", &wf.id, &wf, "updated_at")?;
-    state.audit(app, "automation", "info", "You", if enabled { "Workflow enabled" } else { "Workflow disabled" }, &format!("“{}” is now {}.", wf.name, if enabled { "enabled" } else { "disabled" }));
+    state.audit(
+        app,
+        "automation",
+        "info",
+        "You",
+        if enabled {
+            "Workflow enabled"
+        } else {
+            "Workflow disabled"
+        },
+        &format!(
+            "“{}” is now {}.",
+            wf.name,
+            if enabled { "enabled" } else { "disabled" }
+        ),
+    );
     let _ = app.emit("workflows-changed", ());
     Ok(wf)
 }
 
 pub fn list_runs(db: &crate::db::Db, limit: Option<u32>) -> AppResult<Vec<WorkflowRun>> {
     let mut list: Vec<WorkflowRun> = db.list_json("workflow_runs", "ts DESC")?;
-    list.sort_by(|a, b| b.started_at.cmp(&a.started_at));
+    list.sort_by_key(|a| std::cmp::Reverse(a.started_at));
     list.truncate(limit.unwrap_or(60).clamp(1, 200) as usize);
     Ok(list)
 }
@@ -170,7 +216,12 @@ pub fn import_workflow(app: &AppHandle, state: &AppState, json: &str) -> AppResu
     if json.len() > 256 * 1024 {
         return Err(coded("too_large", "Workflow file is too large."));
     }
-    let mut wf: Workflow = serde_json::from_str(json).map_err(|e| coded("invalid_arguments", format!("Not a valid MIRRORA workflow file: {e}")))?;
+    let mut wf: Workflow = serde_json::from_str(json).map_err(|e| {
+        coded(
+            "invalid_arguments",
+            format!("Not a valid MIRRORA workflow file: {e}"),
+        )
+    })?;
     wf.id.clear();
     wf.created_at = 0;
     wf.updated_at = 0;
@@ -186,7 +237,12 @@ fn context_for(state: &AppState, device_id: Option<&str>) -> ConditionContext {
             device_trusted: dev.trust == TrustState::Trusted,
             device_online: dev.online,
             device_android: dev.kind.is_android(),
-            device_kind: Some(serde_json::to_value(dev.kind).ok().and_then(|v| v.as_str().map(|s| s.to_string())).unwrap_or_default()),
+            device_kind: Some(
+                serde_json::to_value(dev.kind)
+                    .ok()
+                    .and_then(|v| v.as_str().map(|s| s.to_string()))
+                    .unwrap_or_default(),
+            ),
             active_permissions: dev
                 .permissions
                 .iter()
@@ -215,7 +271,11 @@ fn first_action_device(wf: &Workflow) -> Option<&str> {
     None
 }
 
-fn action_device<'a>(wf: &'a Workflow, action: &'a Action, run_device: Option<&'a str>) -> Option<&'a str> {
+fn action_device<'a>(
+    wf: &'a Workflow,
+    action: &'a Action,
+    run_device: Option<&'a str>,
+) -> Option<&'a str> {
     let specific = match action {
         Action::ApplyProfile { device_id, .. }
         | Action::EnableClipboardSync { device_id }
@@ -246,7 +306,10 @@ async fn run_workflow_inner(
     trigger_label: Option<String>,
 ) -> AppResult<WorkflowRun> {
     if state.privacy.lock().locked {
-        return Err(coded("privacy_locked", "Automation is paused while Emergency Privacy Lock is active."));
+        return Err(coded(
+            "privacy_locked",
+            "Automation is paused while Emergency Privacy Lock is active.",
+        ));
     }
     let now = now_ms();
     let run_device = device_id
@@ -276,21 +339,41 @@ async fn run_workflow_inner(
         run.finished_at = Some(now_ms());
         save_run(&state.db, &run)?;
         emit_run(&app, &run);
-        state.audit(&app, "automation", "info", "Automation", "Workflow skipped", &format!("“{}”: {reason}", wf.name));
+        state.audit(
+            &app,
+            "automation",
+            "info",
+            "Automation",
+            "Workflow skipped",
+            &format!("“{}”: {reason}", wf.name),
+        );
         return Ok(run);
     }
 
     // 2. Execute actions sequentially. Failures are reported per step, never hidden.
     let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
-    state.workflow_cancels.lock().insert(run.id.clone(), cancel.clone());
+    state
+        .workflow_cancels
+        .lock()
+        .insert(run.id.clone(), cancel.clone());
     let mut failed = 0usize;
     for (i, action) in wf.actions.iter().enumerate() {
         let label = action.label();
         let target_id = action_device(&wf, action, run_device.as_deref()).map(|s| s.to_string());
         let step = if state.privacy.lock().locked {
-            WorkflowStep { action: label, status: "failed".into(), detail: "Emergency Privacy Lock is active.".into(), at: now_ms() }
+            WorkflowStep {
+                action: label,
+                status: "failed".into(),
+                detail: "Emergency Privacy Lock is active.".into(),
+                at: now_ms(),
+            }
         } else if cancel.load(std::sync::atomic::Ordering::SeqCst) {
-            WorkflowStep { action: label, status: "failed".into(), detail: "Run was cancelled.".into(), at: now_ms() }
+            WorkflowStep {
+                action: label,
+                status: "failed".into(),
+                detail: "Run was cancelled.".into(),
+                at: now_ms(),
+            }
         } else {
             execute_action(&app, &state, action, target_id.as_deref()).await
         };
@@ -313,25 +396,68 @@ async fn run_workflow_inner(
     if failed == 0 {
         run.status = "completed".into();
     } else {
-        run.status = if failed == wf.actions.len() { "failed".into() } else { "completed".into() };
-        let errors: Vec<String> = run.steps.iter().filter(|s| s.status == "failed").map(|s| format!("{}: {}", s.action, s.detail)).collect();
-        run.error = Some(format!("{failed} of {} action(s) failed. {}", wf.actions.len(), errors.join(" · ")));
+        run.status = if failed == wf.actions.len() {
+            "failed".into()
+        } else {
+            "completed".into()
+        };
+        let errors: Vec<String> = run
+            .steps
+            .iter()
+            .filter(|s| s.status == "failed")
+            .map(|s| format!("{}: {}", s.action, s.detail))
+            .collect();
+        run.error = Some(format!(
+            "{failed} of {} action(s) failed. {}",
+            wf.actions.len(),
+            errors.join(" · ")
+        ));
     }
     let detail = match &run.error {
-        Some(e) => format!("“{}” finished with {failed} failed action(s): {}", wf.name, e.chars().take(240).collect::<String>()),
+        Some(e) => format!(
+            "“{}” finished with {failed} failed action(s): {}",
+            wf.name,
+            e.chars().take(240).collect::<String>()
+        ),
         None => format!("“{}” ran {} action(s).", wf.name, run.steps.len()),
     };
     save_run(&state.db, &run)?;
     emit_run(&app, &run);
-    state.audit(&app, "automation", if failed == 0 { "info" } else { "warning" }, if run.trigger == "Manual run" { "You" } else { "Automation" }, "Workflow run", &detail);
+    state.audit(
+        &app,
+        "automation",
+        if failed == 0 { "info" } else { "warning" },
+        if run.trigger == "Manual run" {
+            "You"
+        } else {
+            "Automation"
+        },
+        "Workflow run",
+        &detail,
+    );
     Ok(run)
 }
 
-async fn execute_action(app: &AppHandle, state: &Arc<AppState>, action: &Action, target_id: Option<&str>) -> WorkflowStep {
+async fn execute_action(
+    app: &AppHandle,
+    state: &Arc<AppState>,
+    action: &Action,
+    target_id: Option<&str>,
+) -> WorkflowStep {
     let label = action.label();
     let now = now_ms();
-    let fail = |detail: String| WorkflowStep { action: label.clone(), status: "failed".into(), detail, at: now_ms() };
-    let done = |detail: String| WorkflowStep { action: label.clone(), status: "completed".into(), detail, at: now_ms() };
+    let fail = |detail: String| WorkflowStep {
+        action: label.clone(),
+        status: "failed".into(),
+        detail,
+        at: now_ms(),
+    };
+    let done = |detail: String| WorkflowStep {
+        action: label.clone(),
+        status: "completed".into(),
+        detail,
+        at: now_ms(),
+    };
 
     // Device requirement for actions that act on a device.
     let needs_device = matches!(
@@ -343,10 +469,14 @@ async fn execute_action(app: &AppHandle, state: &Arc<AppState>, action: &Action,
     let device = match target_id {
         Some(id) => match devices::get(state, id) {
             Ok(d) => Some(d),
-            Err(_) if needs_device => return fail("No matching device is known to MIRRORA.".into()),
+            Err(_) if needs_device => {
+                return fail("No matching device is known to MIRRORA.".into())
+            }
             Err(_) => None,
         },
-        None if needs_device => return fail("This action needs a device, but none was resolved.".into()),
+        None if needs_device => {
+            return fail("This action needs a device, but none was resolved.".into())
+        }
         None => None,
     };
 
@@ -354,10 +484,19 @@ async fn execute_action(app: &AppHandle, state: &Arc<AppState>, action: &Action,
     if let Some(perm) = action.required_permission() {
         let dev = match &device {
             Some(d) => d,
-            None => return fail(format!("{} permission is required, but no device was resolved.", perm.label())),
+            None => {
+                return fail(format!(
+                    "{} permission is required, but no device was resolved.",
+                    perm.label()
+                ))
+            }
         };
         if !dev.has_permission(perm, now) {
-            return fail(format!("{} permission is not granted for {}. Automation never grants permissions.", perm.label(), dev.display_name()));
+            return fail(format!(
+                "{} permission is not granted for {}. Automation never grants permissions.",
+                perm.label(),
+                dev.display_name()
+            ));
         }
     }
 
@@ -375,7 +514,11 @@ async fn execute_action(app: &AppHandle, state: &Arc<AppState>, action: &Action,
                 Ok(Some(p)) => {
                     dev.default_profile_id = Some(p.id.clone());
                     match devices::save_and_emit(app, state, &dev) {
-                        Ok(_) => done(format!("Default mirror profile for {} set to “{}”.", dev.display_name(), p.name)),
+                        Ok(_) => done(format!(
+                            "Default mirror profile for {} set to “{}”.",
+                            dev.display_name(),
+                            p.name
+                        )),
                         Err(e) => fail(e.message),
                     }
                 }
@@ -389,7 +532,10 @@ async fn execute_action(app: &AppHandle, state: &Arc<AppState>, action: &Action,
                 None => return fail("No device resolved.".into()),
             };
             if !state.settings.read().clipboard_sync_enabled {
-                return fail("Global clipboard exchange is disabled in Settings. Enable it there first.".into());
+                return fail(
+                    "Global clipboard exchange is disabled in Settings. Enable it there first."
+                        .into(),
+                );
             }
             if !dev.clipboard_sync {
                 dev.clipboard_sync = true;
@@ -397,13 +543,19 @@ async fn execute_action(app: &AppHandle, state: &Arc<AppState>, action: &Action,
                     return fail(e.message);
                 }
             }
-            done(format!("Clipboard sync flag enabled for {}.", dev.display_name()))
+            done(format!(
+                "Clipboard sync flag enabled for {}.",
+                dev.display_name()
+            ))
         }
         Action::DisableClipboardSync { .. } => match device {
             Some(mut dev) => {
                 dev.clipboard_sync = false;
                 match devices::save_and_emit(app, state, &dev) {
-                    Ok(_) => done(format!("Clipboard sync disabled for {}.", dev.display_name())),
+                    Ok(_) => done(format!(
+                        "Clipboard sync disabled for {}.",
+                        dev.display_name()
+                    )),
                     Err(e) => fail(e.message),
                 }
             }
@@ -427,7 +579,9 @@ async fn execute_action(app: &AppHandle, state: &Arc<AppState>, action: &Action,
                 None => return fail("No device resolved.".into()),
             };
             if !dev.kind.is_android() {
-                return fail("Mirroring is only available for ADB-authorized Android devices.".into());
+                return fail(
+                    "Mirroring is only available for ADB-authorized Android devices.".into(),
+                );
             }
             let req = mirror::StartMirrorRequest {
                 device_id: dev.id.clone(),
@@ -437,7 +591,10 @@ async fn execute_action(app: &AppHandle, state: &Arc<AppState>, action: &Action,
                 record: None,
             };
             match mirror::start_mirror(app.clone(), state.clone(), req).await {
-                Ok(info) => done(format!("Mirror window started for {} ({}).", info.device_name, info.profile_name)),
+                Ok(info) => done(format!(
+                    "Mirror window started for {} ({}).",
+                    info.device_name, info.profile_name
+                )),
                 Err(e) => fail(e.message),
             }
         }
@@ -455,14 +612,22 @@ async fn execute_action(app: &AppHandle, state: &Arc<AppState>, action: &Action,
             done(format!("Stopped {} mirror session(s).", ids.len()))
         }
         Action::Notify { title, message } => {
-            let _ = app.emit("automation-toast", serde_json::json!({"title": title, "message": message}));
+            let _ = app.emit(
+                "automation-toast",
+                serde_json::json!({"title": title, "message": message}),
+            );
             done("Notification shown.".into())
         }
     }
 }
 
 /// Called from device/clipboard/transfer events. Spawns matching workflows in the background.
-pub fn trigger_event(app: &AppHandle, state: &Arc<AppState>, kind: EventKind, device_id: Option<String>) {
+pub fn trigger_event(
+    app: &AppHandle,
+    state: &Arc<AppState>,
+    kind: EventKind,
+    device_id: Option<String>,
+) {
     {
         let s = state.settings.read();
         if !s.automation_enabled || state.privacy.lock().locked {
@@ -474,7 +639,10 @@ pub fn trigger_event(app: &AppHandle, state: &Arc<AppState>, kind: EventKind, de
         Err(_) => return,
     };
     let event = WorkflowEvent { kind, device_id };
-    for wf in workflows.into_iter().filter(|w| w.enabled && w.trigger_matches(&event)) {
+    for wf in workflows
+        .into_iter()
+        .filter(|w| w.enabled && w.trigger_matches(&event))
+    {
         let app = app.clone();
         let state = state.clone();
         let label = kind.label().to_string();

@@ -1,6 +1,6 @@
 //! SQLite persistence. All long-lived records are stored as JSON documents keyed by id, which
 //! keeps migrations straightforward for a single-user desktop application. When configured with
-//! a 256-bit key from Windows Credential Manager, JSON document payloads and audit details are
+//! a 256-bit key from the OS credential store, JSON document payloads and audit details are
 //! encrypted at rest with AES-256-GCM (`dbenc:v1:...`).
 
 use crate::error::{AppError, AppResult};
@@ -32,7 +32,10 @@ impl Db {
              PRAGMA foreign_keys = ON;
              PRAGMA busy_timeout = 5000;",
         )?;
-        let db = Self { conn: Mutex::new(conn), enc_key: Mutex::new(None) };
+        let db = Self {
+            conn: Mutex::new(conn),
+            enc_key: Mutex::new(None),
+        };
         db.migrate()?;
         Ok(db)
     }
@@ -40,7 +43,10 @@ impl Db {
     #[cfg(test)]
     pub fn open_in_memory() -> AppResult<Self> {
         let conn = Connection::open_in_memory()?;
-        let db = Self { conn: Mutex::new(conn), enc_key: Mutex::new(None) };
+        let db = Self {
+            conn: Mutex::new(conn),
+            enc_key: Mutex::new(None),
+        };
         db.migrate()?;
         Ok(db)
     }
@@ -67,7 +73,10 @@ impl Db {
         let mut blob = Vec::with_capacity(12 + ct.len());
         blob.extend_from_slice(&nonce_bytes);
         blob.extend_from_slice(&ct);
-        format!("{DB_ENC_PREFIX}{}", base64::engine::general_purpose::STANDARD_NO_PAD.encode(blob))
+        format!(
+            "{DB_ENC_PREFIX}{}",
+            base64::engine::general_purpose::STANDARD_NO_PAD.encode(blob)
+        )
     }
 
     fn decrypt_field(&self, stored: &str) -> String {
@@ -118,7 +127,9 @@ impl Db {
             let rows: Vec<(String, String)> = {
                 let conn = self.conn.lock();
                 let sql = format!("SELECT {pk}, data FROM {table}");
-                let Ok(mut stmt) = conn.prepare(&sql) else { continue };
+                let Ok(mut stmt) = conn.prepare(&sql) else {
+                    continue;
+                };
                 stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
                     .ok()
                     .map(|iter| iter.filter_map(|r| r.ok()).collect())
@@ -155,7 +166,13 @@ impl Db {
             let enc = self.encrypt_field(&detail);
             if enc.starts_with(DB_ENC_PREFIX) {
                 let conn = self.conn.lock();
-                if conn.execute("UPDATE audit_log SET detail = ?1 WHERE id = ?2", params![enc, id]).is_ok() {
+                if conn
+                    .execute(
+                        "UPDATE audit_log SET detail = ?1 WHERE id = ?2",
+                        params![enc, id],
+                    )
+                    .is_ok()
+                {
                     migrated += 1;
                 }
             }
@@ -251,7 +268,9 @@ impl Db {
     pub fn kv_get(&self, key: &str) -> AppResult<Option<String>> {
         let conn = self.conn.lock();
         let value = conn
-            .query_row("SELECT value FROM kv WHERE key = ?1", params![key], |row| row.get::<_, String>(0))
+            .query_row("SELECT value FROM kv WHERE key = ?1", params![key], |row| {
+                row.get::<_, String>(0)
+            })
             .optional()?;
         Ok(value)
     }
@@ -322,7 +341,11 @@ impl Db {
     }
 
     // ---- JSON document helpers ----
-    pub fn list_json<T: serde::de::DeserializeOwned>(&self, table: &str, order_by: &str) -> AppResult<Vec<T>> {
+    pub fn list_json<T: serde::de::DeserializeOwned>(
+        &self,
+        table: &str,
+        order_by: &str,
+    ) -> AppResult<Vec<T>> {
         let sql = format!("SELECT data FROM {table} ORDER BY {order_by}");
         let raws: Vec<String> = {
             let conn = self.conn.lock();
@@ -347,11 +370,16 @@ impl Db {
         Ok(out)
     }
 
-    pub fn get_json<T: serde::de::DeserializeOwned>(&self, table: &str, id: &str) -> AppResult<Option<T>> {
+    pub fn get_json<T: serde::de::DeserializeOwned>(
+        &self,
+        table: &str,
+        id: &str,
+    ) -> AppResult<Option<T>> {
         let sql = format!("SELECT data FROM {table} WHERE id = ?1");
         let raw: Option<String> = {
             let conn = self.conn.lock();
-            conn.query_row(&sql, params![id], |row| row.get(0)).optional()?
+            conn.query_row(&sql, params![id], |row| row.get(0))
+                .optional()?
         };
         match raw {
             Some(raw) => {
@@ -362,7 +390,13 @@ impl Db {
         }
     }
 
-    pub fn put_json(&self, table: &str, id: &str, data: &impl serde::Serialize, ts_col: &str) -> AppResult<()> {
+    pub fn put_json(
+        &self,
+        table: &str,
+        id: &str,
+        data: &impl serde::Serialize,
+        ts_col: &str,
+    ) -> AppResult<()> {
         let json = serde_json::to_string(data)?;
         let stored = self.encrypt_field(&json);
         let sql = format!(
@@ -412,8 +446,12 @@ mod tests {
         let db = Db::open_in_memory().unwrap();
         let key = [0x33u8; 32];
         // Write a legacy plaintext row + audit entry before enabling encryption.
-        let legacy = SampleRow { id: "s1".into(), secret: "legacy-ip-192.168.1.5".into() };
-        db.put_json("spaces", &legacy.id, &legacy, "updated_at").unwrap();
+        let legacy = SampleRow {
+            id: "s1".into(),
+            secret: "legacy-ip-192.168.1.5".into(),
+        };
+        db.put_json("spaces", &legacy.id, &legacy, "updated_at")
+            .unwrap();
         let audit = AuditEntry {
             id: "a1".into(),
             ts: 1,
@@ -431,16 +469,30 @@ mod tests {
         assert_eq!(count, 2);
 
         // Verify raw SQLite storage contains only ciphertext.
-        let raw_data: String = db.lock().query_row("SELECT data FROM spaces WHERE id = 's1'", [], |r| r.get(0)).unwrap();
+        let raw_data: String = db
+            .lock()
+            .query_row("SELECT data FROM spaces WHERE id = 's1'", [], |r| r.get(0))
+            .unwrap();
         assert!(raw_data.starts_with(DB_ENC_PREFIX));
         assert!(!raw_data.contains("legacy-ip-192.168.1.5"));
-        let raw_detail: String = db.lock().query_row("SELECT detail FROM audit_log WHERE id = 'a1'", [], |r| r.get(0)).unwrap();
+        let raw_detail: String = db
+            .lock()
+            .query_row("SELECT detail FROM audit_log WHERE id = 'a1'", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
         assert!(raw_detail.starts_with(DB_ENC_PREFIX));
         assert!(!raw_detail.contains("secret-fingerprint-abcd"));
 
         // Verify transparent reads decrypt back identically.
-        assert_eq!(db.get_json::<SampleRow>("spaces", "s1").unwrap(), Some(legacy));
-        assert_eq!(db.list_audit(10).unwrap()[0].detail, "secret-fingerprint-abcd");
+        assert_eq!(
+            db.get_json::<SampleRow>("spaces", "s1").unwrap(),
+            Some(legacy)
+        );
+        assert_eq!(
+            db.list_audit(10).unwrap()[0].detail,
+            "secret-fingerprint-abcd"
+        );
         // Second migration pass is a no-op.
         assert_eq!(db.migrate_all_plaintext(), 0);
     }
