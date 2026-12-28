@@ -187,7 +187,9 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
         applySavedTheme(recreateIfNeeded = false)
 
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
+        applySystemBarInsets()
 
         identity = MirroraKeyStore.getOrCreateIdentity()
         localDeviceId = store.getOrCreateDeviceId()
@@ -1382,8 +1384,46 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
             BatteryManager.BATTERY_STATUS_FULL -> "full"
             else -> "battery"
         }
-        val temp = if (tempTenths > 0) " · ${tempTenths / 10}C" else ""
+        val temp = if (tempTenths > 0) " · ${tempTenths / 10}°C" else ""
         return "$pct ($state)$temp"
+    }
+
+    private fun applySystemBarInsets() {
+        val root = findViewById<View>(R.id.rootContent)
+        val header = findViewById<View>(R.id.headerBar)
+        val bottomNav = findViewById<View>(R.id.bottomNavBar)
+        val lockOverlay = findViewById<View>(R.id.privacyLockOverlay)
+
+        val hLeft = header.paddingLeft
+        val hTop = header.paddingTop
+        val hRight = header.paddingRight
+        val hBottom = header.paddingBottom
+
+        val bLeft = bottomNav.paddingLeft
+        val bTop = bottomNav.paddingTop
+        val bRight = bottomNav.paddingRight
+        val bBottom = bottomNav.paddingBottom
+
+        val lLeft = lockOverlay.paddingLeft
+        val lTop = lockOverlay.paddingTop
+        val lRight = lockOverlay.paddingRight
+        val lBottom = lockOverlay.paddingBottom
+
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+            )
+            header.setPadding(hLeft + bars.left, hTop + bars.top, hRight + bars.right, hBottom)
+            bottomNav.setPadding(bLeft + bars.left, bTop, bRight + bars.right, bBottom + bars.bottom)
+            lockOverlay.setPadding(
+                lLeft + bars.left,
+                lTop + bars.top,
+                lRight + bars.right,
+                lBottom + bars.bottom,
+            )
+            insets
+        }
+        ViewCompat.requestApplyInsets(root)
     }
 
     private fun readStorageLine(): String {

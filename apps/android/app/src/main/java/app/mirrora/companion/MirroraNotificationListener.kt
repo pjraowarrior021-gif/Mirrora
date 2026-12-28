@@ -19,8 +19,8 @@ class MirroraNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
-        val store = LocalStore(applicationContext)
-        if (store.isPrivacyLocked()) return
+        val store = LocalStore(applicationContext, MirroraKeyStore.getOrCreateStorageKey())
+        if (store.isPrivacyLocked) return
         val pkg = sbn.packageName ?: return
         if (pkg == packageName) return
 

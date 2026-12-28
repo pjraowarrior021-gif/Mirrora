@@ -12,13 +12,14 @@
 
         <!-- Top Header -->
         <LinearLayout
+            android:id="@+id/headerBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@color/bg_elev"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="16dp"
-            android:paddingVertical="12dp">
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="10dp">
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -48,43 +49,45 @@
                     android:id="@+id/headerStatusPill"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
+                    android:layout_marginStart="8dp"
                     android:background="@drawable/bg_pill"
+                    android:ellipsize="end"
                     android:fontFamily="monospace"
-                    android:paddingHorizontal="10dp"
+                    android:maxLines="1"
+                    android:paddingHorizontal="8dp"
                     android:paddingVertical="3dp"
                     android:text="Offline"
                     android:textColor="@color/fg_muted"
-                    android:textSize="11sp" />
+                    android:textSize="10.5sp" />
             </LinearLayout>
 
             <Button
                 android:id="@+id/headerScanBtn"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
+                android:layout_height="38dp"
                 android:layout_marginEnd="6dp"
                 android:background="@drawable/bg_btn_primary"
                 android:minWidth="0dp"
-                android:paddingHorizontal="10dp"
+                android:paddingHorizontal="12dp"
                 android:stateListAnimator="@null"
                 android:text="Scan QR"
                 android:textAllCaps="false"
                 android:textColor="#FFFFFF"
-                android:textSize="11.5sp"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <Button
                 android:id="@+id/headerLockBtn"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
+                android:layout_height="38dp"
                 android:background="@drawable/bg_btn_secondary"
                 android:minWidth="0dp"
-                android:paddingHorizontal="10dp"
+                android:paddingHorizontal="12dp"
                 android:stateListAnimator="@null"
                 android:text="Lock"
                 android:textAllCaps="false"
                 android:textColor="@color/fg"
-                android:textSize="11.5sp" />
+                android:textSize="12sp" />
         </LinearLayout>
 
         <View
@@ -1567,9 +1570,12 @@
 
         <!-- 5-Tab Bottom Navigation matching Windows MIRRORA names -->
         <LinearLayout
+            android:id="@+id/bottomNavBar"
             android:layout_width="match_parent"
-            android:layout_height="58dp"
+            android:layout_height="wrap_content"
             android:background="@color/bg_elev"
+            android:gravity="center_vertical"
+            android:minHeight="58dp"
             android:orientation="horizontal"
             android:paddingHorizontal="6dp"
             android:paddingVertical="6dp">
@@ -1577,77 +1583,92 @@
             <Button
                 android:id="@+id/navOverviewBtn"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_height="44dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_btn_secondary"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:minWidth="0dp"
                 android:paddingHorizontal="2dp"
+                android:singleLine="true"
                 android:stateListAnimator="@null"
                 android:text="Overview"
                 android:textAllCaps="false"
                 android:textColor="@color/fg"
-                android:textSize="11sp"
+                android:textSize="11.5sp"
                 android:textStyle="bold" />
 
             <Button
                 android:id="@+id/navDevicesBtn"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_height="44dp"
                 android:layout_marginStart="2dp"
                 android:layout_weight="1"
                 android:background="@android:color/transparent"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:minWidth="0dp"
                 android:paddingHorizontal="2dp"
+                android:singleLine="true"
                 android:stateListAnimator="@null"
                 android:text="Devices"
                 android:textAllCaps="false"
                 android:textColor="@color/fg_muted"
-                android:textSize="11sp" />
+                android:textSize="11.5sp" />
 
             <Button
                 android:id="@+id/navLinkBtn"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_height="44dp"
                 android:layout_marginStart="2dp"
                 android:layout_weight="1"
                 android:background="@android:color/transparent"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:minWidth="0dp"
                 android:paddingHorizontal="2dp"
+                android:singleLine="true"
                 android:stateListAnimator="@null"
                 android:text="Link"
                 android:textAllCaps="false"
                 android:textColor="@color/fg_muted"
-                android:textSize="11sp" />
+                android:textSize="11.5sp" />
 
             <Button
                 android:id="@+id/navClipboardBtn"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_height="44dp"
                 android:layout_marginStart="2dp"
                 android:layout_weight="1"
                 android:background="@android:color/transparent"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:minWidth="0dp"
                 android:paddingHorizontal="2dp"
+                android:singleLine="true"
                 android:stateListAnimator="@null"
                 android:text="Clipboard"
                 android:textAllCaps="false"
                 android:textColor="@color/fg_muted"
-                android:textSize="11sp" />
+                android:textSize="11.5sp" />
 
             <Button
                 android:id="@+id/navSecurityBtn"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_height="44dp"
                 android:layout_marginStart="2dp"
                 android:layout_weight="1"
                 android:background="@android:color/transparent"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:minWidth="0dp"
                 android:paddingHorizontal="2dp"
+                android:singleLine="true"
                 android:stateListAnimator="@null"
                 android:text="Security"
                 android:textAllCaps="false"
                 android:textColor="@color/fg_muted"
-                android:textSize="11sp" />
+                android:textSize="11.5sp" />
         </LinearLayout>
     </LinearLayout>
 
