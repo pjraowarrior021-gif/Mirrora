@@ -140,7 +140,26 @@ jobs:
 
       - name: Build Android Companion APK
         working-directory: apps/android
-        run: gradle assembleDebug --no-daemon
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "Release keystore secret detected — building signed release APK."
+            KS_FILE="$RUNNER_TEMP/mirrora-release.jks"
+            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KS_FILE"
+            export ANDROID_KEYSTORE_PATH="$KS_FILE"
+            gradle assembleRelease --no-daemon
+          else
+            echo "No ANDROID_KEYSTORE_BASE64 secret configured — building debug-signed APK."
+            gradle assembleDebug --no-daemon
+          fi
+
+      - name: Cleanup temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/mirrora-release.jks"
 
       - name: Collect APK artifact
         env:
@@ -148,7 +167,11 @@ jobs:
         run: |
           mkdir -p dist-android
           VER="${TAG_NAME#v}"
-          cp apps/android/app/build/outputs/apk/debug/app-debug.apk "dist-android/MIRRORA-${VER}-android.apk"
+          if [ -f apps/android/app/build/outputs/apk/release/app-release.apk ]; then
+            cp apps/android/app/build/outputs/apk/release/app-release.apk "dist-android/MIRRORA-${VER}-android.apk"
+          else
+            cp apps/android/app/build/outputs/apk/debug/app-debug.apk "dist-android/MIRRORA-${VER}-android.apk"
+          fi
           ls -lh dist-android/
 
       - name: Upload Android artifact
