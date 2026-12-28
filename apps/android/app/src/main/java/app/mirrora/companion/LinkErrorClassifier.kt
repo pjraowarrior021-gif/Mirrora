@@ -86,13 +86,14 @@ object LinkErrorClassifier {
             lower.contains("no pairing window") ||
             lower.contains("qr pairing token is invalid") ||
             lower.contains("expired") ||
-            lower.contains("unexpected pairing token")
+            lower.contains("unexpected pairing token") ||
+            lower.contains("i/o error during system call")
         ) {
             return FriendlyError(
                 Kind.EXPIRED_QR,
-                "QR code or pairing window expired",
-                "Pairing codes and QR tokens are single-use and short-lived.",
-                "Click Begin pairing in Windows MIRRORA → Connectivity, then scan the new QR code.",
+                "Pairing window closed or expired",
+                "The PC closed the TLS connection before pairing completed (most often because the 2-minute pairing window wasn't open or had expired).",
+                "Open Windows MIRRORA → Connectivity → MIRRORA Link → click 'Create pairing window' (or 'New code'), then scan the fresh QR immediately.",
             )
         }
 
