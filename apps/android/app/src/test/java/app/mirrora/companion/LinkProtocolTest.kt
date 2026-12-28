@@ -34,6 +34,16 @@ class LinkProtocolTest {
         assertEquals(validFp, p.expectedFingerprint)
         assertEquals("dev-1", p.deviceId)
         assertEquals("PJ's Laptop", p.name)
+
+        // Exact desktop Connectivity.tsx universal HTTPS fragment wrapper (#pair?u=...)
+        val encoded = java.net.URLEncoder.encode(uri, "UTF-8")
+        val universal = "https://pjraowarrior021-gif.github.io/mirrora/#pair?u=$encoded"
+        val pWrapped = LinkProtocol.parsePairingUri(universal)
+        assertEquals(p, pWrapped)
+
+        // Direct fragment wrapper (#mirrora://pair?...)
+        val directFrag = "https://pjraowarrior021-gif.github.io/mirrora/#$uri"
+        assertEquals(p, LinkProtocol.parsePairingUri(directFrag))
     }
 
     @Test

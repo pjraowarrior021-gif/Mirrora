@@ -176,8 +176,32 @@ object LinkProtocol {
         data class Unknown(val type: String) : IncomingMessage()
     }
 
-    fun parsePairingUri(raw: String): PairingPayload {
+    /**
+     * Unwraps desktop HTTPS-fragment QR wrappers (`#pair?u=<encoded mirrora://pair?...>` or
+     * `#mirrora://pair?...`) into a direct `mirrora://pair?...` URI.
+     */
+    fun unwrapPairingUri(raw: String): String {
         val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return ""
+        val fragIdx = trimmed.indexOf('#')
+        if (fragIdx >= 0 && fragIdx + 1 < trimmed.length) {
+            val fragment = trimmed.substring(fragIdx + 1)
+            if (fragment.startsWith("mirrora://pair", ignoreCase = true)) {
+                return fragment
+            }
+            if (fragment.startsWith("pair?", ignoreCase = true)) {
+                val fragParams = parseQueryParams(fragment.substringAfter("?"))
+                val wrapped = fragParams["u"]?.trim().orEmpty()
+                if (wrapped.startsWith("mirrora://pair", ignoreCase = true)) {
+                    return wrapped
+                }
+            }
+        }
+        return trimmed
+    }
+
+    fun parsePairingUri(raw: String): PairingPayload {
+        val trimmed = unwrapPairingUri(raw)
         if (trimmed.isEmpty()) throw IllegalArgumentException("Pairing URI is empty.")
         if (trimmed.length > MAX_URI_LENGTH) throw IllegalArgumentException("Pairing URI is too long.")
 

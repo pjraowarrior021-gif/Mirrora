@@ -331,11 +331,11 @@ function AdbPanel() {
           />
           <div className="mt-4 flex flex-col gap-3 rounded-xl border border-line bg-surface-2/50 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold text-fg">Scan QR code to pair &amp; connect (TLS 1.3)</p>
+              <p className="text-sm font-bold text-fg">System Wireless Debugging QR (ADB)</p>
               <p className="mt-1 text-xs text-fg-muted">
                 {qrStatus
                   ? qrStatus.message
-                  : "Generates a single-use 130-bit random QR code (expires in 2 minutes). Works on home Wi-Fi or your phone hotspot."}
+                  : "Scan in Android Settings → Developer options → Wireless debugging → Pair device with QR code (not the MIRRORA Link scanner)."}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {!qrInfo ? (
@@ -718,6 +718,23 @@ function LinkPanel() {
     }
   };
 
+  const startListenerAndPair = async () => {
+    setStarting(true);
+    setPairingBusy(true);
+    try {
+      const next = await api.linkStartServer();
+      setLink(next);
+      await api.linkBeginPairing(ttl);
+      await refreshLink();
+      pushToast({ kind: "success", title: "Link QR ready", message: "Scan this QR code inside the MIRRORA Android app." });
+    } catch (err) {
+      pushToast({ kind: "error", title: "Could not start Link QR pairing", message: errorText(err) });
+    } finally {
+      setStarting(false);
+      setPairingBusy(false);
+    }
+  };
+
   const beginPairing = async () => {
     setPairingBusy(true);
     try {
@@ -949,9 +966,23 @@ function LinkPanel() {
             description="MIRRORA shows a single-use QR code and a 6-digit code. The other device proves knowledge of the code, and both sides pin each other's certificate fingerprint."
           />
           {!link.running ? (
-            <Alert tone="info" className="mt-4" icon={TriangleExclamationPoint} title="Start the Link listener first">
-              Pairing windows are only useful while the listener is running, so nothing is exposed when it is stopped.
-            </Alert>
+            <div className="mt-4 flex flex-col gap-3">
+              <Alert tone="info" icon={TriangleExclamationPoint} title="Start the Link listener to show your QR code">
+                Pairing windows are only open while the TLS 1.3 listener is running, so nothing is exposed when it is stopped.
+              </Alert>
+              <div>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  loading={starting || pairingBusy}
+                  disabled={!link.identityAvailable}
+                  onClick={() => void startListenerAndPair()}
+                >
+                  <QrCode />
+                  Start listener &amp; show Link QR
+                </Button>
+              </div>
+            </div>
           ) : pairing ? (
             <div className="mt-4 grid gap-4 sm:grid-cols-[200px_1fr]">
               <div className="flex flex-col items-center gap-2">
@@ -1015,6 +1046,7 @@ function LinkPanel() {
                     <CircleX />
                     Close window
                   </Button>
+                  <CopyButton text={pairing.uri} label="Copy pairing URI" />
                 </div>
               </div>
             </div>

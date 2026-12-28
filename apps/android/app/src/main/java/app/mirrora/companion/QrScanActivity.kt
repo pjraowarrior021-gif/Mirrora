@@ -182,11 +182,7 @@ class QrScanActivity : AppCompatActivity() {
             val rowStride = plane.rowStride
 
             val raw = decodeYuv(data, rowStride, width, height) ?: return
-            val candidate = if (raw.contains("#mirrora://pair", ignoreCase = true)) {
-                raw.substringAfter("#")
-            } else {
-                raw
-            }
+            val candidate = LinkProtocol.unwrapPairingUri(raw)
             if (raw.startsWith("WIFI:T:ADB;", ignoreCase = true)) {
                 val now = System.currentTimeMillis()
                 if (now - lastRejectedAtMs > 1800L) {
