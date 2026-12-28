@@ -44,6 +44,8 @@ class MirroraSessionManager(
         fun onLatencyMeasured(rttMs: Long)
         fun onClipboardReceived(text: String, mime: String, fromName: String)
         fun onClipboardAck(ok: Boolean, error: String?)
+        fun onRingRequested(action: String) {}
+        fun onPanicLock(reason: String) {}
         fun onError(message: String)
     }
 
@@ -300,6 +302,12 @@ class MirroraSessionManager(
                         disconnectReason = "${msg.code}: ${msg.message}"
                         break
                     }
+                    is LinkProtocol.IncomingMessage.RingRequest -> {
+                        listener.onRingRequested(msg.action)
+                    }
+                    is LinkProtocol.IncomingMessage.PanicLock -> {
+                        listener.onPanicLock(msg.reason)
+                    }
                     is LinkProtocol.IncomingMessage.Hello,
                     is LinkProtocol.IncomingMessage.PairResponse,
                     is LinkProtocol.IncomingMessage.Unknown -> {
@@ -345,6 +353,12 @@ class MirroraSessionManager(
     fun sendClipboardAck(ok: Boolean, error: String? = null) {
         if (!active.get()) return
         enqueueFrame(LinkProtocol.clipboardAckFrame(ok, error))
+    }
+
+    fun sendRawFrame(frame: JSONObject): Boolean {
+        if (!active.get()) return false
+        enqueueFrame(frame)
+        return true
     }
 
     private fun enqueueFrame(frame: JSONObject) {

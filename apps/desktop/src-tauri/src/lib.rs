@@ -212,6 +212,9 @@ pub fn run() {
             commands::link_send_clipboard,
             commands::link_close_session,
             commands::link_respond_approval,
+            commands::link_ring_device,
+            commands::link_panic_lock_all,
+            commands::link_send_file,
             // TV Studio
             commands::tv_remote_key,
             commands::tv_cast_url,

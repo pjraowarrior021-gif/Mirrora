@@ -7,7 +7,10 @@ import java.net.InetSocketAddress
 import java.security.SecureRandom
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import javax.net.ssl.KeyManager
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLServerSocket
@@ -30,6 +33,8 @@ class MirroraLinkServer(
     private val onPanicLock: (fromName: String) -> Unit,
 ) {
     private val running = AtomicBoolean(false)
+    private val lastPairByIp = ConcurrentHashMap<String, Long>()
+    private val lastPairGlobal = AtomicLong(0L)
 
     @Volatile
     private var serverSocket: SSLServerSocket? = null
@@ -95,13 +100,25 @@ class MirroraLinkServer(
             socket.soTimeout = 30_000
             socket.startHandshake()
             val peerFp = MirroraLinkClient.peerFingerprintHex(socket) ?: return
-            val trusted = peerFp in trustedFingerprints()
+            val remoteIp = socket.inetAddress?.hostAddress ?: "unknown"
+            val trusted = isTrustedFingerprint(peerFp, trustedFingerprints())
             val input = DataInputStream(socket.inputStream)
             val output = DataOutputStream(socket.outputStream)
 
             val first = LinkProtocol.parseIncomingMessage(LinkProtocol.readFrame(input))
             val peerName: String = when (first) {
                 is LinkProtocol.IncomingMessage.PairRequest -> {
+                    if (!allowPairRequest(remoteIp)) {
+                        LinkProtocol.writeFrame(
+                            output,
+                            JSONObject().apply {
+                                put("type", "pair_response")
+                                put("ok", false)
+                                put("error", "Too many pairing requests. Wait a moment and try again.")
+                            },
+                        )
+                        return
+                    }
                     val ok = onApprovePairing(first.name, peerFp, first.code)
                     val reply = JSONObject().apply {
                         put("type", "pair_response")
@@ -150,6 +167,57 @@ class MirroraLinkServer(
                     is LinkProtocol.IncomingMessage.Disconnect -> break
                     else -> {}
                 }
+            }
+        }
+    }
+
+    private fun allowPairRequest(remoteIp: String, nowMs: Long = System.currentTimeMillis()): Boolean {
+        return checkPairRateLimit(remoteIp, nowMs, lastPairByIp, lastPairGlobal)
+    }
+
+    companion object {
+        internal const val PAIR_IP_COOLDOWN_MS = 10_000L
+        internal const val PAIR_GLOBAL_COOLDOWN_MS = 3_000L
+        private const val MAX_TRACKED_IPS = 64
+
+        internal fun isTrustedFingerprint(peerFingerprint: String, trusted: Set<String>): Boolean {
+            if (trusted.isEmpty()) return false
+            val target = peerFingerprint.lowercase(Locale.US).toByteArray(Charsets.US_ASCII)
+            var matched = false
+            for (fp in trusted) {
+                val candidate = fp.lowercase(Locale.US).toByteArray(Charsets.US_ASCII)
+                if (LinkProtocol.constantTimeEquals(target, candidate)) {
+                    matched = true
+                }
+            }
+            return matched
+        }
+
+        internal fun checkPairRateLimit(
+            remoteIp: String,
+            nowMs: Long,
+            lastByIp: ConcurrentHashMap<String, Long>,
+            lastGlobal: AtomicLong,
+        ): Boolean {
+            synchronized(lastByIp) {
+                val prevGlobal = lastGlobal.get()
+                if (prevGlobal != 0L && nowMs - prevGlobal < PAIR_GLOBAL_COOLDOWN_MS) {
+                    return false
+                }
+                val prevIp = lastByIp[remoteIp]
+                if (prevIp != null && nowMs - prevIp < PAIR_IP_COOLDOWN_MS) {
+                    return false
+                }
+                if (lastByIp.size >= MAX_TRACKED_IPS) {
+                    val cutoff = nowMs - PAIR_IP_COOLDOWN_MS
+                    lastByIp.entries.removeIf { it.value < cutoff }
+                    if (lastByIp.size >= MAX_TRACKED_IPS) {
+                        lastByIp.clear()
+                    }
+                }
+                lastByIp[remoteIp] = nowMs
+                lastGlobal.set(nowMs)
+                return true
             }
         }
     }

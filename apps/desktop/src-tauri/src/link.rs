@@ -2472,6 +2472,133 @@ pub fn emergency_shutdown(app: &AppHandle, state: &AppState) {
     link_stop_server(app, state);
 }
 
+/// Sends a one-way `RingRequest` ("start" | "stop") to a connected trusted peer.
+pub fn link_ring_device(
+    app: &AppHandle,
+    state: &AppState,
+    session_id: &str,
+    action: &str,
+) -> AppResult<()> {
+    crate::security::ensure_unlocked(state)?;
+    let safe_action = match action {
+        "start" | "stop" => action,
+        _ => {
+            return Err(coded(
+                "invalid_arguments",
+                "Ring action must be 'start' or 'stop'.",
+            ))
+        }
+    };
+    let sess = state
+        .link
+        .sessions
+        .lock()
+        .get(session_id)
+        .cloned()
+        .ok_or_else(|| coded("not_found", "Link session is not active."))?;
+    sess.tx
+        .send(LinkMessage::RingRequest {
+            action: safe_action.into(),
+        })
+        .map_err(|_| coded("link_error", "Unable to send ring request to peer."))?;
+    state.audit(
+        app,
+        "devices",
+        "info",
+        "You",
+        "Ring request sent",
+        &format!("Sent ring '{safe_action}' to {}.", sess.device_name),
+    );
+    Ok(())
+}
+
+/// Sends one-way `PanicLock` to every connected peer and immediately locks this desktop app.
+pub fn link_panic_lock_all(app: &AppHandle, state: &Arc<AppState>) -> AppResult<u32> {
+    let sessions: Vec<_> = state.link.sessions.lock().values().cloned().collect();
+    let mut sent = 0u32;
+    for sess in sessions {
+        if sess
+            .tx
+            .send(LinkMessage::PanicLock {
+                reason: "Panic lock triggered from desktop".into(),
+            })
+            .is_ok()
+        {
+            sent += 1;
+        }
+    }
+    crate::security::privacy_lock(app, state);
+    state.audit(
+        app,
+        "security",
+        "warning",
+        "You",
+        "Panic lock broadcast",
+        &format!("Sent one-way panic lock to {sent} connected peer(s) and locked this PC."),
+    );
+    Ok(sent)
+}
+
+/// Streams a local file in encrypted 64 KB chunks over an active MIRRORA Link TLS 1.3 session.
+pub async fn link_send_file(
+    app: AppHandle,
+    state: Arc<AppState>,
+    session_id: String,
+    local_path: String,
+) -> AppResult<String> {
+    crate::security::ensure_unlocked(&state)?;
+    let sess = state
+        .link
+        .sessions
+        .lock()
+        .get(&session_id)
+        .cloned()
+        .ok_or_else(|| coded("not_found", "Link session is not active."))?;
+    let path = std::path::PathBuf::from(&local_path);
+    let transfer_id = mirrora_core::new_id();
+    let (mut sender, offer) = mirrora_net::LinkSendSession::open(
+        transfer_id.clone(),
+        &path,
+        "application/octet-stream",
+        64 * 1024,
+    )
+    .map_err(|e| coded("invalid_arguments", e.to_string()))?;
+
+    let safe_name = sender.safe_name.clone();
+    let size = sender.size;
+    sess.tx
+        .send(offer)
+        .map_err(|_| coded("link_error", "Unable to send file offer."))?;
+    while let Some(chunk) = sender
+        .next_chunk()
+        .map_err(|e| coded("io", e.to_string()))?
+    {
+        if state.privacy.lock().locked {
+            let _ = sess.tx.send(LinkMessage::FileCancel {
+                id: transfer_id.clone(),
+                reason: "Privacy Lock engaged.".into(),
+            });
+            return Err(coded("locked", "Privacy Lock interrupted file transfer."));
+        }
+        sess.tx
+            .send(chunk)
+            .map_err(|_| coded("link_error", "Link connection closed during transfer."))?;
+        tokio::task::yield_now().await;
+    }
+    state.audit(
+        &app,
+        "files",
+        "info",
+        "You",
+        "Link file sent",
+        &format!(
+            "Sent {safe_name} ({size} bytes) to {} over TLS 1.3.",
+            sess.device_name
+        ),
+    );
+    Ok(transfer_id)
+}
+
 #[cfg(test)]
 mod security_tests {
     use super::is_local_ip;

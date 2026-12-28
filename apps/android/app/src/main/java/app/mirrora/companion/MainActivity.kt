@@ -353,7 +353,7 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
         // Overview
         homeQuickConnectBtn.setOnClickListener {
             if (sessionManager.isConnected()) {
-                selectTab("link")
+                showRemoteControlDialog()
             } else {
                 val last = store.getPairedPeers().firstOrNull()
                 if (last != null) {
@@ -620,7 +620,45 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
     }
 
     private fun handleDeepLink(intent: Intent?) {
-        val data = intent?.data ?: return
+        if (intent == null) return
+        val sharedText = intent.getStringExtra(ShareReceiveActivity.EXTRA_SHARED_TEXT)
+        if (!sharedText.isNullOrBlank()) {
+            intent.removeExtra(ShareReceiveActivity.EXTRA_SHARED_TEXT)
+            if (store.isPrivacyLocked) {
+                toast("Unlock MIRRORA before sending.")
+                return
+            }
+            selectTab("clipboard")
+            clipboardInput.setText(sharedText)
+            if (sessionManager.isConnected()) {
+                try {
+                    sessionManager.sendClipboard(sharedText)
+                    toast("Sent over TLS 1.3 Link")
+                } catch (e: Exception) {
+                    toast("Could not send: ${e.message}")
+                }
+            } else {
+                toast("Connect to your PC to send this clipboard text.")
+            }
+            return
+        }
+        val sharedUriStr = intent.getStringExtra(ShareReceiveActivity.EXTRA_SHARED_URI)
+        if (!sharedUriStr.isNullOrBlank()) {
+            intent.removeExtra(ShareReceiveActivity.EXTRA_SHARED_URI)
+            val mime = intent.getStringExtra(ShareReceiveActivity.EXTRA_SHARED_MIME) ?: "application/octet-stream"
+            if (store.isPrivacyLocked) {
+                toast("Unlock MIRRORA before sending files.")
+                return
+            }
+            if (!sessionManager.isConnected()) {
+                selectTab("link")
+                toast("Connect to your PC first to send the shared file.")
+                return
+            }
+            sendSharedUriOverLink(Uri.parse(sharedUriStr), mime)
+            return
+        }
+        val data = intent.data ?: return
         if (data.scheme == "mirrora" && data.host == "pair") {
             if (store.isPrivacyLocked) {
                 toast("Unlock MIRRORA before pairing.")
@@ -631,6 +669,70 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
             pairUriInput.setText(raw)
             attemptUriPairing(raw)
         }
+    }
+
+    private fun sendSharedUriOverLink(uri: Uri, mime: String) {
+        discoveryExecutor.execute {
+            try {
+                val displayName = uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { "shared-file" } ?: "shared-file"
+                val safeName = LinkProtocol.sanitizeTransferFilename(displayName) ?: "shared-file"
+                val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: throw IllegalStateException("Cannot read shared file.")
+                val sha = LinkProtocol.sha256Hex(bytes)
+                val offer = LinkFileTransfer.validateOffer(
+                    id = "and-${System.currentTimeMillis()}",
+                    name = safeName,
+                    size = bytes.size.toLong(),
+                    mime = mime,
+                    sha256 = sha,
+                    chunkSize = LinkFileTransfer.DEFAULT_CHUNK_SIZE,
+                )
+                sessionManager.sendRawFrame(LinkFileTransfer.fileOfferFrame(offer))
+                var offset = 0
+                while (offset < bytes.size) {
+                    val end = minOf(offset + offer.chunkSize, bytes.size)
+                    val len = end - offset
+                    val slice = bytes.copyOfRange(offset, end)
+                    sessionManager.sendRawFrame(LinkFileTransfer.fileChunkFrame(offer.id, offset.toLong(), slice, len))
+                    offset = end
+                }
+                runOnUiThread { toast("Sent $safeName over TLS 1.3 Link") }
+            } catch (e: Exception) {
+                runOnUiThread { toast("File send failed: ${e.message}") }
+            }
+        }
+    }
+
+    private fun showRemoteControlDialog() {
+        if (!sessionManager.isConnected()) {
+            toast("Connect to your PC first.")
+            return
+        }
+        val items = arrayOf(
+            "Play / Pause" to "play_pause",
+            "Previous Track" to "prev",
+            "Next Track" to "next",
+            "Volume Up" to "vol_up",
+            "Volume Down" to "vol_down",
+            "Mute / Unmute" to "mute",
+            "Next Slide" to "slide_next",
+            "Previous Slide" to "slide_prev",
+            "Start Presentation (F5)" to "slide_start",
+            "End Presentation (Esc)" to "slide_end",
+            "Stop Ringing" to "__stop_ring",
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Remote Control (TLS 1.3)")
+            .setItems(items.map { it.first }.toTypedArray()) { _, which ->
+                val action = items[which].second
+                if (action == "__stop_ring") {
+                    DeviceExtras.stopRing()
+                } else {
+                    sessionManager.sendRawFrame(LinkProtocol.remoteKeyFrame(action))
+                }
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun clearLinkError() {
@@ -1527,12 +1629,35 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
     }
 
     override fun onConnected(session: MirroraSessionManager.SessionInfo) {
+        // Report real battery telemetry to PC over the encrypted TLS 1.3 channel.
+        sessionManager.sendRawFrame(DeviceExtras.batteryStatusFrame(this, "0.5.0"))
         runOnUiThread {
             clearLinkError()
             linkStatusText.text = "Connected to ${session.peerName} over pinned mutual TLS 1.3."
             linkStatusText.setTextColor(ContextCompat.getColor(this, R.color.success))
             renderSessionState()
             renderAuditLog()
+        }
+    }
+
+    override fun onRingRequested(action: String) {
+        runOnUiThread {
+            if (store.isPrivacyLocked || action == "stop") {
+                DeviceExtras.stopRing()
+            } else {
+                DeviceExtras.startRing(this)
+                toast("PC is ringing your phone — tap Remote → Stop Ringing to stop.")
+            }
+        }
+    }
+
+    override fun onPanicLock(reason: String) {
+        runOnUiThread {
+            DeviceExtras.stopRing()
+            store.isPrivacyLocked = true
+            sessionManager.disconnect("Panic lock engaged: $reason")
+            renderPrivacyLockOverlay()
+            toast("Locked remotely by trusted PC.")
         }
     }
 

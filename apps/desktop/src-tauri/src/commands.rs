@@ -682,6 +682,31 @@ pub fn link_respond_approval(
     link::link_respond_approval(&app, state.inner(), approval_id, approve)
 }
 
+#[tauri::command]
+pub fn link_ring_device(
+    app: AppHandle,
+    state: AppStateHandle<'_>,
+    session_id: String,
+    action: String,
+) -> AppResult<()> {
+    link::link_ring_device(&app, state.inner(), &session_id, &action)
+}
+
+#[tauri::command]
+pub fn link_panic_lock_all(app: AppHandle, state: AppStateHandle<'_>) -> AppResult<u32> {
+    link::link_panic_lock_all(&app, state.inner())
+}
+
+#[tauri::command]
+pub async fn link_send_file(
+    app: AppHandle,
+    state: AppStateHandle<'_>,
+    session_id: String,
+    local_path: String,
+) -> AppResult<String> {
+    link::link_send_file(app, state.inner().clone(), session_id, local_path).await
+}
+
 // ---------------- TV Studio ----------------
 
 const TV_KEYCODES: &[u32] = &[

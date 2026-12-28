@@ -179,6 +179,11 @@ export const api = {
   linkCloseSession: (sessionId: string) => call<void>("link_close_session", { sessionId }),
   linkRespondApproval: (approvalId: string, approve: boolean) =>
     call<void>("link_respond_approval", { approvalId, approve }),
+  linkRingDevice: (sessionId: string, action: "start" | "stop") =>
+    call<void>("link_ring_device", { sessionId, action }),
+  linkPanicLockAll: () => call<number>("link_panic_lock_all"),
+  linkSendFile: (sessionId: string, localPath: string) =>
+    call<string>("link_send_file", { sessionId, localPath }),
 
   // ---- TV Studio ----
   tvRemoteKey: (deviceId: string, keycode: number) => call<string>("tv_remote_key", { deviceId, keycode }),

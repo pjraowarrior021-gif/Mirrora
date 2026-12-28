@@ -507,6 +507,14 @@ object LinkProtocol {
         put("reason", reason)
     }
 
+    fun remoteKeyFrame(action: String): JSONObject {
+        require(action in ALLOWED_REMOTE_KEYS) { "Unsupported remote key: $action" }
+        return JSONObject().apply {
+            put("type", "remote_key")
+            put("action", action)
+        }
+    }
+
     // ---- Frame Parser ----
 
     fun parseIncomingMessage(json: JSONObject): IncomingMessage {

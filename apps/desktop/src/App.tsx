@@ -4,6 +4,7 @@ import { useAppStore } from "@/store/app";
 import { pageMeta, SHORTCUT_PAGES, type PageId } from "@/lib/nav";
 import { engagePrivacyLock } from "@/lib/actions";
 import { Titlebar } from "@/components/layout/Titlebar";
+import { LinkLiveBanner } from "@/components/layout/LinkLiveBanner";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Toaster } from "@/components/layout/Toaster";
 import { PrivacyOverlay } from "@/components/layout/PrivacyOverlay";
@@ -197,6 +198,7 @@ export default function App() {
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-bg text-fg">
       <Titlebar />
+      <LinkLiveBanner />
       <div className="flex min-h-0 flex-1">
         <Sidebar />
         <main
