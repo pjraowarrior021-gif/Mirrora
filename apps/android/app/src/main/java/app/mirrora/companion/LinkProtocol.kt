@@ -27,7 +27,60 @@ object LinkProtocol {
     const val DISCOVERY_MAGIC = "MIRRORA_DISCOVER_V1"
     const val MAX_FRAME_BYTES = 256 * 1024
     const val MAX_CLIPBOARD_BYTES = 64 * 1024
+    const val MAX_FILE_CHUNK_BYTES = 128 * 1024
+    const val MAX_NOTIFICATION_TEXT_BYTES = 4096
+    const val MAX_REMOTE_TEXT_BYTES = 2048
     const val MAX_URI_LENGTH = 4096
+
+    const val CAP_CLIPBOARD = "clipboard"
+    const val CAP_FILE_TRANSFER = "file_transfer"
+    const val CAP_NOTIFICATIONS = "notifications"
+    const val CAP_REMOTE_CONTROL = "remote_control"
+    const val CAP_DEVICE_STATUS = "device_status"
+    const val CAP_WORKFLOW_TRIGGER = "workflow_trigger"
+    const val CAP_INCOMING_PAIR = "incoming_pair"
+
+    val ANDROID_CAPABILITIES: List<String> = listOf(
+        CAP_CLIPBOARD,
+        CAP_FILE_TRANSFER,
+        CAP_NOTIFICATIONS,
+        CAP_REMOTE_CONTROL,
+        CAP_DEVICE_STATUS,
+        CAP_WORKFLOW_TRIGGER,
+        CAP_INCOMING_PAIR,
+    )
+
+    val ALLOWED_REMOTE_KEYS: Set<String> = setOf(
+        "play_pause", "next", "prev", "vol_up", "vol_down", "mute",
+        "slide_next", "slide_prev", "slide_start", "slide_end",
+        "enter", "escape", "backspace", "tab", "space",
+        "up", "down", "left", "right",
+    )
+
+    private val WINDOWS_RESERVED_NAMES: Set<String> = setOf(
+        "CON", "PRN", "AUX", "NUL",
+        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    )
+
+    fun effectiveCapabilities(raw: List<String>): List<String> =
+        if (raw.isEmpty()) listOf(CAP_CLIPBOARD) else raw
+
+    fun negotiateCapabilities(local: List<String>, remote: List<String>): List<String> {
+        val remoteSet = effectiveCapabilities(remote).toSet()
+        return local.filter { it in remoteSet }.distinct().sorted()
+    }
+
+    fun sanitizeTransferFilename(raw: String): String? {
+        val base = raw.split('/', '\\').lastOrNull()?.trim().orEmpty()
+        if (base.isEmpty() || base == "." || base == "..") return null
+        val badChars = setOf('<', '>', ':', '"', '/', '\\', '|', '?', '*')
+        val cleaned = base.filter { !it.isISOControl() && it !in badChars }.trim().trimEnd('.')
+        if (cleaned.isEmpty() || cleaned == "." || cleaned == "..") return null
+        val stem = cleaned.substringBefore('.').uppercase(Locale.US)
+        val safe = if (stem in WINDOWS_RESERVED_NAMES) "_$cleaned" else cleaned
+        return safe.take(180).takeIf { it.isNotEmpty() }
+    }
 
     data class PairingPayload(
         val version: Int,
@@ -57,6 +110,7 @@ object LinkProtocol {
             val platform: String,
             val fingerprint: String,
             val protocol: Int,
+            val capabilities: List<String> = listOf(CAP_CLIPBOARD),
         ) : IncomingMessage()
 
         data class PairResponse(
@@ -66,12 +120,47 @@ object LinkProtocol {
             val name: String?,
             val platform: String?,
             val fingerprint: String?,
+            val capabilities: List<String> = listOf(CAP_CLIPBOARD),
         ) : IncomingMessage()
 
         data class Ping(val nonce: Long) : IncomingMessage()
         data class Pong(val nonce: Long) : IncomingMessage()
         data class Clipboard(val text: String, val mime: String) : IncomingMessage()
         data class ClipboardAck(val ok: Boolean, val error: String?) : IncomingMessage()
+        data class FileOffer(
+            val id: String,
+            val name: String,
+            val size: Long,
+            val mime: String,
+            val sha256: String,
+            val chunkSize: Int,
+        ) : IncomingMessage()
+        data class FileAccept(val id: String, val resumeOffset: Long) : IncomingMessage()
+        data class FileReject(val id: String, val reason: String) : IncomingMessage()
+        data class FileChunk(val id: String, val offset: Long, val dataB64: String) : IncomingMessage()
+        data class FileAck(val id: String, val nextOffset: Long) : IncomingMessage()
+        data class FilePause(val id: String) : IncomingMessage()
+        data class FileCancel(val id: String, val reason: String) : IncomingMessage()
+        data class FileComplete(val id: String, val sha256: String, val ok: Boolean, val error: String?) : IncomingMessage()
+        data class Notification(
+            val id: String,
+            val packageName: String,
+            val appName: String,
+            val title: String,
+            val text: String,
+            val timestamp: Long,
+            val redacted: Boolean,
+        ) : IncomingMessage()
+        data class NotificationDismiss(val id: String) : IncomingMessage()
+        data object NotificationClearAll : IncomingMessage()
+        data class RemotePointer(val dx: Int, val dy: Int, val button: String, val action: String) : IncomingMessage()
+        data class RemoteKey(val action: String) : IncomingMessage()
+        data class RemoteText(val text: String) : IncomingMessage()
+        data class RemoteWorkflow(val workflowId: String) : IncomingMessage()
+        data class RemoteAck(val ok: Boolean, val error: String?) : IncomingMessage()
+        data class DeviceStatus(val batteryPct: Int?, val charging: Boolean?, val platform: String, val appVersion: String) : IncomingMessage()
+        data class RingRequest(val action: String) : IncomingMessage()
+        data class PanicLock(val reason: String) : IncomingMessage()
         data class Disconnect(val reason: String) : IncomingMessage()
         data class Error(val code: String, val message: String) : IncomingMessage()
         data class Unknown(val type: String) : IncomingMessage()
@@ -308,6 +397,7 @@ object LinkProtocol {
         deviceName: String,
         fingerprintHex: String,
         platform: String = "android",
+        capabilities: List<String> = ANDROID_CAPABILITIES,
     ): JSONObject = JSONObject().apply {
         put("type", "hello")
         put("device_id", deviceId)
@@ -315,6 +405,7 @@ object LinkProtocol {
         put("platform", platform)
         put("fingerprint", fingerprintHex.lowercase(Locale.US))
         put("protocol", PROTOCOL_VERSION)
+        put("capabilities", org.json.JSONArray(capabilities))
     }
 
     fun pairRequestFrame(
@@ -324,6 +415,7 @@ object LinkProtocol {
         deviceName: String,
         expectedServerFingerprint: String?,
         platform: String = "android",
+        capabilities: List<String> = ANDROID_CAPABILITIES,
     ): JSONObject = JSONObject().apply {
         put("type", "pair_request")
         put("code", code)
@@ -336,6 +428,7 @@ object LinkProtocol {
         } else {
             put("expected_server_fingerprint", JSONObject.NULL)
         }
+        put("capabilities", org.json.JSONArray(capabilities))
     }
 
     fun pairRequestFrame(
@@ -391,6 +484,7 @@ object LinkProtocol {
                 platform = json.optString("platform", "unknown"),
                 fingerprint = json.optString("fingerprint", "").lowercase(Locale.US),
                 protocol = json.optInt("protocol", 0),
+                capabilities = json.optStringList("capabilities").ifEmpty { listOf(CAP_CLIPBOARD) },
             )
             "pair_response" -> IncomingMessage.PairResponse(
                 ok = json.optBoolean("ok", false),
@@ -399,6 +493,7 @@ object LinkProtocol {
                 name = json.optNullableString("name"),
                 platform = json.optNullableString("platform"),
                 fingerprint = json.optNullableString("fingerprint")?.lowercase(Locale.US),
+                capabilities = json.optStringList("capabilities").ifEmpty { listOf(CAP_CLIPBOARD) },
             )
             "ping" -> IncomingMessage.Ping(json.optLong("nonce", 0L))
             "pong" -> IncomingMessage.Pong(json.optLong("nonce", 0L))
@@ -410,6 +505,74 @@ object LinkProtocol {
                 ok = json.optBoolean("ok", false),
                 error = json.optNullableString("error"),
             )
+            "file_offer" -> IncomingMessage.FileOffer(
+                id = json.optString("id", ""),
+                name = json.optString("name", ""),
+                size = json.optLong("size", 0L),
+                mime = json.optString("mime", "application/octet-stream"),
+                sha256 = json.optString("sha256", "").lowercase(Locale.US),
+                chunkSize = json.optInt("chunk_size", MAX_FILE_CHUNK_BYTES),
+            )
+            "file_accept" -> IncomingMessage.FileAccept(
+                id = json.optString("id", ""),
+                resumeOffset = json.optLong("resume_offset", 0L),
+            )
+            "file_reject" -> IncomingMessage.FileReject(
+                id = json.optString("id", ""),
+                reason = json.optString("reason", "Rejected"),
+            )
+            "file_chunk" -> IncomingMessage.FileChunk(
+                id = json.optString("id", ""),
+                offset = json.optLong("offset", 0L),
+                dataB64 = json.optString("data_b64", ""),
+            )
+            "file_ack" -> IncomingMessage.FileAck(
+                id = json.optString("id", ""),
+                nextOffset = json.optLong("next_offset", 0L),
+            )
+            "file_pause" -> IncomingMessage.FilePause(json.optString("id", ""))
+            "file_cancel" -> IncomingMessage.FileCancel(
+                id = json.optString("id", ""),
+                reason = json.optString("reason", "Canceled"),
+            )
+            "file_complete" -> IncomingMessage.FileComplete(
+                id = json.optString("id", ""),
+                sha256 = json.optString("sha256", "").lowercase(Locale.US),
+                ok = json.optBoolean("ok", false),
+                error = json.optNullableString("error"),
+            )
+            "notification" -> IncomingMessage.Notification(
+                id = json.optString("id", ""),
+                packageName = json.optString("package_name", ""),
+                appName = json.optString("app_name", ""),
+                title = json.optString("title", ""),
+                text = json.optString("text", ""),
+                timestamp = json.optLong("timestamp", 0L),
+                redacted = json.optBoolean("redacted", false),
+            )
+            "notification_dismiss" -> IncomingMessage.NotificationDismiss(json.optString("id", ""))
+            "notification_clear_all" -> IncomingMessage.NotificationClearAll
+            "remote_pointer" -> IncomingMessage.RemotePointer(
+                dx = json.optInt("dx", 0),
+                dy = json.optInt("dy", 0),
+                button = json.optString("button", ""),
+                action = json.optString("action", "move"),
+            )
+            "remote_key" -> IncomingMessage.RemoteKey(json.optString("action", ""))
+            "remote_text" -> IncomingMessage.RemoteText(json.optString("text", ""))
+            "remote_workflow" -> IncomingMessage.RemoteWorkflow(json.optString("workflow_id", ""))
+            "remote_ack" -> IncomingMessage.RemoteAck(
+                ok = json.optBoolean("ok", false),
+                error = json.optNullableString("error"),
+            )
+            "device_status" -> IncomingMessage.DeviceStatus(
+                batteryPct = if (json.has("battery_pct") && !json.isNull("battery_pct")) json.optInt("battery_pct") else null,
+                charging = if (json.has("charging") && !json.isNull("charging")) json.optBoolean("charging") else null,
+                platform = json.optString("platform", "unknown"),
+                appVersion = json.optString("app_version", ""),
+            )
+            "ring_request" -> IncomingMessage.RingRequest(json.optString("action", "start"))
+            "panic_lock" -> IncomingMessage.PanicLock(json.optString("reason", "Panic lock"))
             "disconnect" -> IncomingMessage.Disconnect(
                 reason = json.optString("reason", "Disconnected"),
             )
@@ -441,5 +604,15 @@ object LinkProtocol {
     private fun JSONObject.optNullableString(key: String): String? {
         if (!has(key) || isNull(key)) return null
         return optString(key, "").takeIf { it.isNotEmpty() }
+    }
+
+    private fun JSONObject.optStringList(key: String): List<String> {
+        val arr = optJSONArray(key) ?: return emptyList()
+        val out = ArrayList<String>(arr.length())
+        for (i in 0 until arr.length()) {
+            val s = arr.optString(i, "")
+            if (s.isNotEmpty()) out.add(s)
+        }
+        return out
     }
 }

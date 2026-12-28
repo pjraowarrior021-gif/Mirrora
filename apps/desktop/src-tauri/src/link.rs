@@ -333,13 +333,21 @@ fn short_fp(fp: &str) -> String {
     }
 }
 
+fn local_capabilities() -> Vec<String> {
+    mirrora_net::DESKTOP_CAPABILITIES
+        .iter()
+        .map(|s| (*s).to_string())
+        .collect()
+}
+
 fn hello_message(identity: &DeviceIdentity, settings: &AppSettings) -> LinkMessage {
     LinkMessage::Hello {
         device_id: identity.device_id.clone(),
         name: settings.device_name.clone(),
-        platform: "windows".into(),
+        platform: std::env::consts::OS.into(),
         fingerprint: identity.fingerprint.clone(),
         protocol: LINK_PROTOCOL_VERSION,
+        capabilities: local_capabilities(),
     }
 }
 
@@ -610,8 +618,9 @@ pub async fn link_pair(
             token,
             device_id: identity.device_id.clone(),
             name: mdns_name,
-            platform: "windows".into(),
+            platform: std::env::consts::OS.into(),
             expected_server_fingerprint: expected_fp.clone(),
+            capabilities: local_capabilities(),
         };
         write_frame(&mut stream, &pair_req)
             .await
@@ -633,6 +642,7 @@ pub async fn link_pair(
                 name,
                 platform,
                 fingerprint,
+                ..
             } => (ok, error, device_id, name, platform, fingerprint),
             LinkMessage::Error { code, message } => {
                 return Err(coded("pairing_rejected", format!("{code}: {message}")))
@@ -943,6 +953,7 @@ async fn handle_incoming(
             name,
             platform,
             expected_server_fingerprint,
+            ..
         } => {
             handle_pair_request(
                 &app,
@@ -966,6 +977,7 @@ async fn handle_incoming(
             platform,
             fingerprint,
             protocol,
+            ..
         } => {
             if !is_trusted {
                 send_error(&mut stream, "This device is not paired with this computer.").await;
@@ -1173,6 +1185,7 @@ async fn handle_pair_request(
                     name: None,
                     platform: None,
                     fingerprint: None,
+                    capabilities: Vec::new(),
                 },
             )
             .await;
@@ -1196,6 +1209,7 @@ async fn handle_pair_request(
                 name: None,
                 platform: None,
                 fingerprint: None,
+                capabilities: Vec::new(),
             },
         )
         .await;
@@ -1263,6 +1277,7 @@ async fn handle_pair_request(
                     name: None,
                     platform: None,
                     fingerprint: None,
+                    capabilities: Vec::new(),
                 },
             )
             .await;
@@ -1280,6 +1295,7 @@ async fn handle_pair_request(
                 name: None,
                 platform: None,
                 fingerprint: None,
+                capabilities: Vec::new(),
             },
         )
         .await;
@@ -1301,6 +1317,7 @@ async fn handle_pair_request(
                         name: None,
                         platform: None,
                         fingerprint: None,
+                        capabilities: Vec::new(),
                     },
                 )
                 .await;
@@ -1318,6 +1335,7 @@ async fn handle_pair_request(
                     name: None,
                     platform: None,
                     fingerprint: None,
+                    capabilities: Vec::new(),
                 },
             )
             .await;
@@ -1336,6 +1354,7 @@ async fn handle_pair_request(
                 name: None,
                 platform: None,
                 fingerprint: None,
+                capabilities: Vec::new(),
             },
         )
         .await;
@@ -1361,6 +1380,7 @@ async fn handle_pair_request(
                 name: None,
                 platform: None,
                 fingerprint: None,
+                capabilities: Vec::new(),
             },
         )
         .await;
@@ -1383,6 +1403,7 @@ async fn handle_pair_request(
                 name: None,
                 platform: None,
                 fingerprint: None,
+                capabilities: Vec::new(),
             },
         )
         .await;
@@ -1430,6 +1451,7 @@ async fn handle_pair_request(
                     name: None,
                     platform: None,
                     fingerprint: None,
+                    capabilities: Vec::new(),
                 },
             )
             .await;
@@ -1459,8 +1481,9 @@ async fn handle_pair_request(
         error: None,
         device_id: Some(identity.device_id.clone()),
         name: Some(state.settings.read().device_name.clone()),
-        platform: Some("windows".into()),
+        platform: Some(std::env::consts::OS.into()),
         fingerprint: Some(identity.fingerprint.clone()),
+        capabilities: local_capabilities(),
     };
     write_frame(stream, &response)
         .await
@@ -1652,6 +1675,50 @@ async fn session_read_loop<R: AsyncRead + Unpin>(
                     LinkMessage::PairRequest { .. } => {
                         // Pairing requests are only valid as the first frame.
                         break;
+                    }
+                    LinkMessage::FileOffer { id, .. } => {
+                        let _ = tx.send(LinkMessage::FileReject {
+                            id,
+                            reason: "File transfer over Link is not yet enabled on this host.".into(),
+                        });
+                    }
+                    LinkMessage::FileAccept { .. }
+                    | LinkMessage::FileReject { .. }
+                    | LinkMessage::FileChunk { .. }
+                    | LinkMessage::FileAck { .. }
+                    | LinkMessage::FilePause { .. }
+                    | LinkMessage::FileCancel { .. }
+                    | LinkMessage::FileComplete { .. }
+                    | LinkMessage::Notification { .. }
+                    | LinkMessage::NotificationDismiss { .. }
+                    | LinkMessage::NotificationClearAll {}
+                    | LinkMessage::DeviceStatus { .. }
+                    | LinkMessage::RingRequest { .. }
+                    | LinkMessage::RemoteAck { .. } => {
+                        // Handlers wired in M3, M5, and M7.
+                    }
+                    LinkMessage::RemotePointer { .. }
+                    | LinkMessage::RemoteKey { .. }
+                    | LinkMessage::RemoteText { .. }
+                    | LinkMessage::RemoteWorkflow { .. } => {
+                        let _ = tx.send(LinkMessage::RemoteAck {
+                            ok: false,
+                            error: Some("Remote control permission is not enabled.".into()),
+                        });
+                    }
+                    LinkMessage::PanicLock { reason } => {
+                        let dev = devices::get(&state, &sess.device_id).ok();
+                        if dev.as_ref().map(|d| d.trust == TrustState::Trusted).unwrap_or(false) {
+                            crate::security::privacy_lock(&app, &state);
+                            state.audit(
+                                &app,
+                                "security",
+                                "warning",
+                                &sess.device_name,
+                                "Remote panic lock engaged",
+                                &format!("Locked by trusted peer {}: {}", sess.device_name, reason),
+                            );
+                        }
                     }
                 }
             }

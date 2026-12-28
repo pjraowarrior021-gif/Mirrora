@@ -34,6 +34,138 @@ use url::Url;
 pub const LINK_PROTOCOL_VERSION: u32 = 1;
 pub const MAX_FRAME_BYTES: usize = 256 * 1024;
 pub const MAX_CLIPBOARD_BYTES: usize = 64 * 1024;
+/// Maximum raw bytes per `file_chunk` (base64 expands by ~4/3 to ~171 KB, fitting well under `MAX_FRAME_BYTES`).
+pub const MAX_FILE_CHUNK_BYTES: usize = 128 * 1024;
+pub const MAX_NOTIFICATION_TEXT_BYTES: usize = 4096;
+pub const MAX_REMOTE_TEXT_BYTES: usize = 2048;
+
+pub const CAP_CLIPBOARD: &str = "clipboard";
+pub const CAP_FILE_TRANSFER: &str = "file_transfer";
+pub const CAP_NOTIFICATIONS: &str = "notifications";
+pub const CAP_REMOTE_CONTROL: &str = "remote_control";
+pub const CAP_DEVICE_STATUS: &str = "device_status";
+pub const CAP_WORKFLOW_TRIGGER: &str = "workflow_trigger";
+pub const CAP_INCOMING_PAIR: &str = "incoming_pair";
+
+pub const DESKTOP_CAPABILITIES: &[&str] = &[
+    CAP_CLIPBOARD,
+    CAP_FILE_TRANSFER,
+    CAP_NOTIFICATIONS,
+    CAP_REMOTE_CONTROL,
+    CAP_DEVICE_STATUS,
+    CAP_WORKFLOW_TRIGGER,
+    CAP_INCOMING_PAIR,
+];
+
+pub const ANDROID_CAPABILITIES: &[&str] = &[
+    CAP_CLIPBOARD,
+    CAP_FILE_TRANSFER,
+    CAP_NOTIFICATIONS,
+    CAP_REMOTE_CONTROL,
+    CAP_DEVICE_STATUS,
+    CAP_WORKFLOW_TRIGGER,
+    CAP_INCOMING_PAIR,
+];
+
+pub const ALLOWED_REMOTE_KEYS: &[&str] = &[
+    "play_pause",
+    "next",
+    "prev",
+    "vol_up",
+    "vol_down",
+    "mute",
+    "slide_next",
+    "slide_prev",
+    "slide_start",
+    "slide_end",
+    "enter",
+    "escape",
+    "backspace",
+    "tab",
+    "space",
+    "up",
+    "down",
+    "left",
+    "right",
+];
+
+/// Returns the capabilities assumed for a legacy v1 peer that omits the `capabilities` field.
+pub fn effective_capabilities(raw: &[String]) -> Vec<String> {
+    if raw.is_empty() {
+        vec![CAP_CLIPBOARD.to_string()]
+    } else {
+        raw.to_vec()
+    }
+}
+
+/// Computes the sorted intersection of capabilities supported by both peers.
+pub fn negotiate_capabilities(local: &[&str], remote: &[String]) -> Vec<String> {
+    let effective = effective_capabilities(remote);
+    let mut out: Vec<String> = local
+        .iter()
+        .filter(|cap| effective.iter().any(|r| r == *cap))
+        .map(|cap| (*cap).to_string())
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// Sanitizes an incoming transfer filename to prevent path traversal, control-character injection,
+/// and Windows reserved device names. Returns `None` if the result would be empty or unsafe.
+pub fn sanitize_transfer_filename(raw: &str) -> Option<String> {
+    let base = raw.rsplit(['/', '\\']).next().unwrap_or("").trim();
+    if base.is_empty() || base == "." || base == ".." {
+        return None;
+    }
+    let cleaned: String = base
+        .chars()
+        .filter(|c| {
+            !c.is_control() && !matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*')
+        })
+        .collect();
+    let trimmed = cleaned.trim().trim_end_matches('.');
+    if trimmed.is_empty() || trimmed == "." || trimmed == ".." {
+        return None;
+    }
+    let stem = trimmed.split('.').next().unwrap_or("").to_ascii_uppercase();
+    let reserved = matches!(
+        stem.as_str(),
+        "CON"
+            | "PRN"
+            | "AUX"
+            | "NUL"
+            | "COM1"
+            | "COM2"
+            | "COM3"
+            | "COM4"
+            | "COM5"
+            | "COM6"
+            | "COM7"
+            | "COM8"
+            | "COM9"
+            | "LPT1"
+            | "LPT2"
+            | "LPT3"
+            | "LPT4"
+            | "LPT5"
+            | "LPT6"
+            | "LPT7"
+            | "LPT8"
+            | "LPT9"
+    );
+    let safe = if reserved {
+        format!("_{trimmed}")
+    } else {
+        trimmed.to_string()
+    };
+    let capped: String = safe.chars().take(180).collect();
+    if capped.is_empty() {
+        None
+    } else {
+        Some(capped)
+    }
+}
 
 #[derive(Debug, Error)]
 pub enum NetError {
@@ -145,6 +277,8 @@ pub enum LinkMessage {
         platform: String,
         fingerprint: String,
         protocol: u32,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        capabilities: Vec<String>,
     },
     PairRequest {
         code: String,
@@ -154,6 +288,8 @@ pub enum LinkMessage {
         platform: String,
         /// Set when the joining device scanned a QR payload: the TLS server certificate must match.
         expected_server_fingerprint: Option<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        capabilities: Vec<String>,
     },
     PairResponse {
         ok: bool,
@@ -162,6 +298,8 @@ pub enum LinkMessage {
         name: Option<String>,
         platform: Option<String>,
         fingerprint: Option<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        capabilities: Vec<String>,
     },
     Ping {
         nonce: u64,
@@ -176,6 +314,93 @@ pub enum LinkMessage {
     ClipboardAck {
         ok: bool,
         error: Option<String>,
+    },
+    // --- M3: Chunked file transfer over Link ---
+    FileOffer {
+        id: String,
+        name: String,
+        size: u64,
+        mime: String,
+        sha256: String,
+        chunk_size: u32,
+    },
+    FileAccept {
+        id: String,
+        resume_offset: u64,
+    },
+    FileReject {
+        id: String,
+        reason: String,
+    },
+    FileChunk {
+        id: String,
+        offset: u64,
+        data_b64: String,
+    },
+    FileAck {
+        id: String,
+        next_offset: u64,
+    },
+    FilePause {
+        id: String,
+    },
+    FileCancel {
+        id: String,
+        reason: String,
+    },
+    FileComplete {
+        id: String,
+        sha256: String,
+        ok: bool,
+        error: Option<String>,
+    },
+    // --- M5: Phone notifications on PC ---
+    Notification {
+        id: String,
+        package_name: String,
+        app_name: String,
+        title: String,
+        text: String,
+        timestamp: i64,
+        #[serde(default)]
+        redacted: bool,
+    },
+    NotificationDismiss {
+        id: String,
+    },
+    NotificationClearAll {},
+    // --- M6: Remote control (fixed allow list, no shell) ---
+    RemotePointer {
+        dx: i32,
+        dy: i32,
+        button: String,
+        action: String,
+    },
+    RemoteKey {
+        action: String,
+    },
+    RemoteText {
+        text: String,
+    },
+    RemoteWorkflow {
+        workflow_id: String,
+    },
+    RemoteAck {
+        ok: bool,
+        error: Option<String>,
+    },
+    // --- M7: Device status, ring, one-way panic lock ---
+    DeviceStatus {
+        battery_pct: Option<u8>,
+        charging: Option<bool>,
+        platform: String,
+        app_version: String,
+    },
+    RingRequest {
+        action: String,
+    },
+    PanicLock {
+        reason: String,
     },
     Disconnect {
         reason: String,
@@ -194,6 +419,10 @@ impl LinkMessage {
             platform: platform.to_string(),
             fingerprint: identity.fingerprint.clone(),
             protocol: LINK_PROTOCOL_VERSION,
+            capabilities: DESKTOP_CAPABILITIES
+                .iter()
+                .map(|s| (*s).to_string())
+                .collect(),
         }
     }
 }
@@ -445,5 +674,65 @@ mod tests {
         assert!(constant_time_eq(b"123456", b"123456"));
         assert!(!constant_time_eq(b"123456", b"123457"));
         assert!(!constant_time_eq(b"123", b"1234"));
+    }
+
+    #[test]
+    fn shared_protocol_vectors_and_filename_sanitization() {
+        let raw = include_str!("../tests/protocol_vectors.json");
+        let root: serde_json::Value = serde_json::from_str(raw).unwrap();
+        let vectors = root["vectors"].as_array().unwrap();
+        for v in vectors {
+            let name = v["name"].as_str().unwrap();
+            let json = v["json"].as_str().unwrap();
+            let msg: LinkMessage =
+                serde_json::from_str(json).unwrap_or_else(|e| panic!("{name}: {e}"));
+            if let Some(expected_caps) = v.get("expected_capabilities").and_then(|c| c.as_array()) {
+                let expected: Vec<String> = expected_caps
+                    .iter()
+                    .map(|s| s.as_str().unwrap().to_string())
+                    .collect();
+                match msg {
+                    LinkMessage::Hello {
+                        ref capabilities, ..
+                    } => {
+                        assert_eq!(effective_capabilities(capabilities), expected, "{name}");
+                    }
+                    other => panic!("{name}: expected Hello, got {other:?}"),
+                }
+            }
+            // Ensure re-serialization stays under frame cap
+            let encoded = serde_json::to_vec(&msg).unwrap();
+            assert!(encoded.len() <= MAX_FRAME_BYTES, "{name}");
+        }
+
+        let cases = root["filename_sanitization"].as_array().unwrap();
+        for case in cases {
+            let input = case["input"].as_str().unwrap();
+            let expected = case["expected"].as_str();
+            assert_eq!(
+                sanitize_transfer_filename(input).as_deref(),
+                expected,
+                "filename case: {input}"
+            );
+        }
+    }
+
+    #[test]
+    fn capability_negotiation_handles_legacy_peers() {
+        let legacy: Vec<String> = vec![];
+        assert_eq!(
+            negotiate_capabilities(DESKTOP_CAPABILITIES, &legacy),
+            vec!["clipboard".to_string()]
+        );
+
+        let peer = vec![
+            "clipboard".to_string(),
+            "file_transfer".to_string(),
+            "future_unknown".to_string(),
+        ];
+        assert_eq!(
+            negotiate_capabilities(DESKTOP_CAPABILITIES, &peer),
+            vec!["clipboard".to_string(), "file_transfer".to_string()]
+        );
     }
 }

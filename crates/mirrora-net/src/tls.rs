@@ -406,6 +406,10 @@ mod tests {
                     name: Some("Server".into()),
                     platform: Some("windows".into()),
                     fingerprint: Some(srv.fingerprint.clone()),
+                    capabilities: crate::DESKTOP_CAPABILITIES
+                        .iter()
+                        .map(|s| (*s).to_string())
+                        .collect(),
                 },
             )
             .await;
