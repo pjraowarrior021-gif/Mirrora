@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000">
+
+    <androidx.camera.view.PreviewView
+        android:id="@+id/qrPreviewView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Top bar -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#AA07080D"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="14dp">
+
+        <Button
+            android:id="@+id/qrCloseBtn"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:background="@drawable/bg_btn_secondary"
+            android:minWidth="0dp"
+            android:paddingHorizontal="14dp"
+            android:stateListAnimator="@null"
+            android:text="Close"
+            android:textAllCaps="false"
+            android:textColor="@color/fg"
+            android:textSize="12.5sp" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:letterSpacing="0.05"
+            android:text="SCAN PC QR CODE"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/qrTorchBtn"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:background="@drawable/bg_btn_secondary"
+            android:minWidth="0dp"
+            android:paddingHorizontal="14dp"
+            android:stateListAnimator="@null"
+            android:text="Flash"
+            android:textAllCaps="false"
+            android:textColor="@color/fg"
+            android:textSize="12.5sp" />
+    </LinearLayout>
+
+    <!-- Center framing reticle -->
+    <View
+        android:layout_width="248dp"
+        android:layout_height="248dp"
+        android:layout_gravity="center"
+        android:background="@drawable/bg_reticle" />
+
+    <!-- Bottom hint & error area -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="#CC07080D"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:id="@+id/qrStatusText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="Point at the QR code shown in Windows MIRRORA → Connectivity → Pair a device."
+            android:textColor="#ECEEF2"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/qrUseManualBtn"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_btn_secondary"
+            android:stateListAnimator="@null"
+            android:text="Use 6-digit code instead"
+            android:textAllCaps="false"
+            android:textColor="@color/fg"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <!-- Camera permission denied overlay -->
+    <LinearLayout
+        android:id="@+id/qrPermissionCard"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/bg"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="28dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:letterSpacing="0.06"
+            android:text="CAMERA ACCESS NEEDED"
+            android:textColor="@color/primary_strong"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:text="MIRRORA uses the camera only to scan the pairing QR code offline. No images are saved or uploaded."
+            android:textColor="@color/fg_muted"
+            android:textSize="13.5sp" />
+
+        <Button
+            android:id="@+id/qrGrantCameraBtn"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="20dp"
+            android:background="@drawable/bg_btn_primary"
+            android:stateListAnimator="@null"
+            android:text="Allow Camera"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFF"
+            android:textSize="13.5sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/qrOpenSettingsBtn"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_btn_secondary"
+            android:stateListAnimator="@null"
+            android:text="Open App Settings"
+            android:textAllCaps="false"
+            android:textColor="@color/fg"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/qrFallbackManualBtn"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_btn_secondary"
+            android:stateListAnimator="@null"
+            android:text="Use 6-digit pairing code"
+            android:textAllCaps="false"
+            android:textColor="@color/fg"
+            android:textSize="13sp" />
+    </LinearLayout>
+</FrameLayout>

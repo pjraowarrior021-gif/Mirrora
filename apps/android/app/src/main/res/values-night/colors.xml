@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark theme tokens matching apps/desktop/src/index.css [data-theme="dark"] -->
+    <color name="bg">#07080D</color>
+    <color name="bg_elev">#0B0D14</color>
+    <color name="surface">#10131C</color>
+    <color name="surface_2">#151925</color>
+    <color name="surface_3">#1C2130</color>
+    <color name="line">#14FFFFFF</color>
+    <color name="line_strong">#24FFFFFF</color>
+    <color name="fg">#F2F4F9</color>
+    <color name="fg_muted">#9AA3B7</color>
+    <color name="fg_subtle">#656F85</color>
+    <color name="primary">#7C5CFF</color>
+    <color name="primary_strong">#9A80FF</color>
+    <color name="primary_soft">#247C5CFF</color>
+    <color name="accent">#4F8CFF</color>
+    <color name="success">#38D39F</color>
+    <color name="success_soft">#1F38D39F</color>
+    <color name="warning">#F6B855</color>
+    <color name="warning_soft">#1FF6B855</color>
+    <color name="danger">#FF5F76</color>
+    <color name="danger_soft">#1FFF5F76</color>
+</resources>

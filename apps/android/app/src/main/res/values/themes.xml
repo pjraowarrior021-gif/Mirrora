@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Mirrora" parent="Theme.AppCompat.NoActionBar">
+    <style name="Theme.Mirrora" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@color/bg_elev</item>
         <item name="android:navigationBarColor">@color/bg_elev</item>
@@ -10,7 +10,7 @@
         <item name="android:alertDialogTheme">@style/Theme.Mirrora.Dialog</item>
     </style>
 
-    <style name="Theme.Mirrora.Dialog" parent="Theme.AppCompat.Dialog.Alert">
+    <style name="Theme.Mirrora.Dialog" parent="Theme.AppCompat.DayNight.Dialog.Alert">
         <item name="android:background">@color/surface</item>
         <item name="android:textColorPrimary">@color/fg</item>
         <item name="android:textColorSecondary">@color/fg_muted</item>

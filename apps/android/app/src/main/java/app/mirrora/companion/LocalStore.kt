@@ -28,7 +28,11 @@ class LocalStore(
         val port: Int,
         val pairedAtMs: Long,
         val clipboardSync: Boolean = false,
-    )
+        val autoReconnect: Boolean = true,
+        val alias: String? = null,
+    ) {
+        fun displayName(): String = alias?.trim()?.takeIf { it.isNotEmpty() } ?: name
+    }
 
     data class ClipboardItem(
         val id: String,
@@ -69,7 +73,11 @@ class LocalStore(
         prefs.edit().putString(KEY_DEVICE_NAME, clean).apply()
     }
 
-    // ---- Preferences / Feature Toggles ----
+    // ---- Preferences / Feature Toggles (matched to desktop Settings) ----
+
+    var themeMode: String
+        get() = prefs.getString(KEY_THEME_MODE, "dark").let { if (it == "light") "light" else "dark" }
+        set(value) = prefs.edit().putString(KEY_THEME_MODE, if (value == "light") "light" else "dark").apply()
 
     var clipboardSyncEnabled: Boolean
         get() = prefs.getBoolean(KEY_CLIPBOARD_SYNC, false)
@@ -80,8 +88,24 @@ class LocalStore(
         set(value) = prefs.edit().putBoolean(KEY_CLIPBOARD_AUTO_COPY, value).apply()
 
     var autoReconnectEnabled: Boolean
-        get() = prefs.getBoolean(KEY_AUTO_RECONNECT, false)
+        get() = prefs.getBoolean(KEY_AUTO_RECONNECT, true)
         set(value) = prefs.edit().putBoolean(KEY_AUTO_RECONNECT, value).apply()
+
+    var lowResourceMode: Boolean
+        get() = prefs.getBoolean(KEY_LOW_RESOURCE, false)
+        set(value) = prefs.edit().putBoolean(KEY_LOW_RESOURCE, value).apply()
+
+    var reduceMotion: Boolean
+        get() = prefs.getBoolean(KEY_REDUCE_MOTION, false)
+        set(value) = prefs.edit().putBoolean(KEY_REDUCE_MOTION, value).apply()
+
+    var auditRetentionDays: Int
+        get() = prefs.getInt(KEY_AUDIT_RETENTION_DAYS, 30).coerceIn(1, 365)
+        set(value) = prefs.edit().putInt(KEY_AUDIT_RETENTION_DAYS, value.coerceIn(1, 365)).apply()
+
+    var keepAliveInBackground: Boolean
+        get() = prefs.getBoolean(KEY_KEEP_ALIVE_BG, true)
+        set(value) = prefs.edit().putBoolean(KEY_KEEP_ALIVE_BG, value).apply()
 
     // ---- Privacy Lock PIN ----
 
@@ -112,6 +136,7 @@ class LocalStore(
             val list = ArrayList<PairedPeer>(arr.length())
             for (i in 0 until arr.length()) {
                 val obj = arr.getJSONObject(i)
+                val alias = if (obj.has("alias") && !obj.isNull("alias")) obj.optString("alias", "").ifBlank { null } else null
                 list.add(
                     PairedPeer(
                         deviceId = obj.getString("deviceId"),
@@ -122,6 +147,8 @@ class LocalStore(
                         port = obj.optInt("port", LinkProtocol.LINK_PORT),
                         pairedAtMs = obj.optLong("pairedAtMs", 0L),
                         clipboardSync = obj.optBoolean("clipboardSync", false),
+                        autoReconnect = obj.optBoolean("autoReconnect", true),
+                        alias = alias,
                     ),
                 )
             }
@@ -133,14 +160,39 @@ class LocalStore(
 
     fun savePairedPeer(peer: PairedPeer) {
         val peers = getPairedPeers().toMutableList()
+        val existing = peers.firstOrNull { it.deviceId == peer.deviceId }
+        val merged = if (existing != null) {
+            peer.copy(
+                alias = peer.alias ?: existing.alias,
+                clipboardSync = existing.clipboardSync || peer.clipboardSync,
+                autoReconnect = existing.autoReconnect,
+            )
+        } else {
+            peer
+        }
         peers.removeAll { it.deviceId == peer.deviceId }
-        peers.add(0, peer)
+        peers.add(0, merged)
         persistPeers(peers.take(MAX_PEERS))
     }
 
     fun setPeerClipboardSync(deviceId: String, enabled: Boolean) {
         val updated = getPairedPeers().map {
             if (it.deviceId == deviceId) it.copy(clipboardSync = enabled) else it
+        }
+        persistPeers(updated)
+    }
+
+    fun setPeerAutoReconnect(deviceId: String, enabled: Boolean) {
+        val updated = getPairedPeers().map {
+            if (it.deviceId == deviceId) it.copy(autoReconnect = enabled) else it
+        }
+        persistPeers(updated)
+    }
+
+    fun setPeerAlias(deviceId: String, rawAlias: String?) {
+        val clean = rawAlias?.trim()?.takeIf { it.isNotEmpty() }?.take(64)
+        val updated = getPairedPeers().map {
+            if (it.deviceId == deviceId) it.copy(alias = clean) else it
         }
         persistPeers(updated)
     }
@@ -163,6 +215,8 @@ class LocalStore(
                     put("port", p.port)
                     put("pairedAtMs", p.pairedAtMs)
                     put("clipboardSync", p.clipboardSync)
+                    put("autoReconnect", p.autoReconnect)
+                    if (p.alias != null) put("alias", p.alias) else put("alias", JSONObject.NULL)
                 },
             )
         }
@@ -234,19 +288,22 @@ class LocalStore(
         prefs.edit().putString(KEY_CLIPBOARD_HISTORY, encrypted).apply()
     }
 
-    // ---- Audit Log ----
+    // ---- Audit Log (with retention pruning & JSON export) ----
 
     fun getAuditLog(): List<AuditEvent> {
         val raw = prefs.getString(KEY_AUDIT_LOG, null) ?: return emptyList()
+        val cutoff = System.currentTimeMillis() - (auditRetentionDays.toLong() * 86_400_000L)
         return try {
             val arr = JSONArray(raw)
             val list = ArrayList<AuditEvent>(arr.length())
             for (i in 0 until arr.length()) {
                 val obj = arr.getJSONObject(i)
+                val ts = obj.optLong("ts", 0L)
+                if (ts < cutoff) continue
                 list.add(
                     AuditEvent(
                         id = obj.getString("id"),
-                        ts = obj.optLong("ts", 0L),
+                        ts = ts,
                         category = obj.optString("category", "app"),
                         severity = obj.optString("severity", "info"),
                         action = obj.optString("action", ""),
@@ -286,6 +343,23 @@ class LocalStore(
         prefs.edit().putString(KEY_AUDIT_LOG, arr.toString()).apply()
     }
 
+    fun exportAuditJson(): String {
+        val arr = JSONArray()
+        for (e in getAuditLog()) {
+            arr.put(
+                JSONObject().apply {
+                    put("id", e.id)
+                    put("ts", e.ts)
+                    put("category", e.category)
+                    put("severity", e.severity)
+                    put("action", e.action)
+                    put("detail", e.detail)
+                },
+            )
+        }
+        return arr.toString(2)
+    }
+
     fun clearAuditLog() {
         prefs.edit().remove(KEY_AUDIT_LOG).apply()
     }
@@ -294,16 +368,21 @@ class LocalStore(
         private const val PREFS_NAME = "mirrora_companion_secure"
         private const val KEY_DEVICE_ID = "device_id"
         private const val KEY_DEVICE_NAME = "device_name"
+        private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_CLIPBOARD_SYNC = "clipboard_sync_enabled"
         private const val KEY_CLIPBOARD_AUTO_COPY = "clipboard_auto_copy"
         private const val KEY_AUTO_RECONNECT = "auto_reconnect_enabled"
+        private const val KEY_LOW_RESOURCE = "low_resource_mode"
+        private const val KEY_REDUCE_MOTION = "reduce_motion"
+        private const val KEY_AUDIT_RETENTION_DAYS = "audit_retention_days"
+        private const val KEY_KEEP_ALIVE_BG = "keep_alive_background"
         private const val KEY_PIN_HASH = "privacy_pin_hash"
         private const val KEY_PRIVACY_LOCKED = "privacy_locked"
         private const val KEY_PAIRED_PEERS = "paired_peers_enc"
         private const val KEY_CLIPBOARD_HISTORY = "clipboard_history_enc"
         private const val KEY_AUDIT_LOG = "audit_log"
         private const val MAX_PEERS = 20
-        private const val MAX_CLIPBOARD_HISTORY = 60
-        private const val MAX_AUDIT_EVENTS = 100
+        private const val MAX_CLIPBOARD_HISTORY = 80
+        private const val MAX_AUDIT_EVENTS = 150
     }
 }
