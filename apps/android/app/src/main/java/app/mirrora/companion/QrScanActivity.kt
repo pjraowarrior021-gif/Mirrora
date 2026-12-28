@@ -145,6 +145,7 @@ class QrScanActivity : AppCompatActivity() {
                         it.surfaceProvider = previewView.surfaceProvider
                     }
                     val analysis = ImageAnalysis.Builder()
+                        .setTargetResolution(android.util.Size(1280, 720))
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                         .build()
                         .also { ia ->

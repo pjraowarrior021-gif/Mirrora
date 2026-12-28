@@ -673,14 +673,13 @@ function LinkPanel() {
       setQr(null);
       return;
     }
-    // Wrap in an HTTPS fragment URL so Google Lens and any camera app can scan it.
-    // Everything after `#` stays local in the browser and is never sent to GitHub Pages.
-    const universalQrUrl = `https://pjraowarrior021-gif.github.io/mirrora/#pair?u=${encodeURIComponent(pairing.uri)}`;
-    QRCode.toDataURL(universalQrUrl, {
-      errorCorrectionLevel: "M",
-      margin: 1,
-      width: 440,
-      color: { dark: "#0b0d14", light: "#ffffff" },
+    // Encode the direct mirrora://pair URI (much shorter & less dense than an HTTPS wrapper)
+    // so the in-app camera scanner locks onto it immediately off a laptop display.
+    QRCode.toDataURL(pairing.uri, {
+      errorCorrectionLevel: "L",
+      margin: 3,
+      width: 560,
+      color: { dark: "#000000", light: "#ffffff" },
     })
       .then((url) => {
         if (alive) setQr(url);
@@ -984,9 +983,9 @@ function LinkPanel() {
               </div>
             </div>
           ) : pairing ? (
-            <div className="mt-4 grid gap-4 sm:grid-cols-[200px_1fr]">
+            <div className="mt-4 grid gap-4 sm:grid-cols-[260px_1fr]">
               <div className="flex flex-col items-center gap-2">
-                <div className="relative grid aspect-square w-full max-w-[200px] place-items-center overflow-hidden rounded-2xl border border-line bg-white p-2">
+                <div className="relative grid aspect-square w-full max-w-[260px] place-items-center overflow-hidden rounded-2xl border border-line bg-white p-2">
                   {qr ? (
                     <img src={qr} alt="Pairing QR code" className="size-full rounded-lg" />
                   ) : (
