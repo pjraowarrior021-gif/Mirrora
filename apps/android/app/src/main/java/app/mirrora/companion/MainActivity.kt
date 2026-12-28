@@ -24,6 +24,7 @@ import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.util.UUID
 import java.util.concurrent.Executors
+import javax.net.ssl.SSLSocket
 
 class MainActivity : AppCompatActivity() {
 
@@ -33,6 +34,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pairUriInput: EditText
     private lateinit var clipboardInput: EditText
     private lateinit var linkStatusText: TextView
+    private lateinit var receivedClipboardText: TextView
+    private lateinit var disconnectLinkBtn: Button
+    private lateinit var sendClipboardBtn: Button
+    private lateinit var copyReceivedBtn: Button
 
     private lateinit var tabHome: LinearLayout
     private lateinit var tabLink: LinearLayout
@@ -45,7 +50,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var navSecurityBtn: Button
 
     private var currentIp: String? = null
+    private var lastReceivedClipboard: String? = null
+    @Volatile private var activeSocket: SSLSocket? = null
+    @Volatile private var activeOut: DataOutputStream? = null
     private val linkExecutor = Executors.newSingleThreadExecutor()
+    private val sendExecutor = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -57,6 +66,10 @@ class MainActivity : AppCompatActivity() {
         pairUriInput = findViewById(R.id.pairUriInput)
         clipboardInput = findViewById(R.id.clipboardInput)
         linkStatusText = findViewById(R.id.linkStatusText)
+        receivedClipboardText = findViewById(R.id.receivedClipboardText)
+        disconnectLinkBtn = findViewById(R.id.disconnectLinkBtn)
+        sendClipboardBtn = findViewById(R.id.sendClipboardBtn)
+        copyReceivedBtn = findViewById(R.id.copyReceivedBtn)
 
         tabHome = findViewById(R.id.tabHome)
         tabLink = findViewById(R.id.tabLink)
@@ -94,6 +107,24 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.pairLinkBtn).setOnClickListener {
             attemptLinkPairing(pairUriInput.text?.toString().orEmpty())
+        }
+
+        disconnectLinkBtn.setOnClickListener {
+            closeActiveSession("Disconnected by user.")
+        }
+
+        sendClipboardBtn.setOnClickListener {
+            val text = clipboardInput.text?.toString().orEmpty()
+            sendClipboardOverLink(text)
+        }
+
+        copyReceivedBtn.setOnClickListener {
+            val text = lastReceivedClipboard
+            if (text.isNullOrEmpty()) {
+                Toast.makeText(this, "No received text yet.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            copyToClipboard("MIRRORA", text, "Copied received text")
         }
 
         findViewById<Button>(R.id.copySnippetBtn).setOnClickListener {
@@ -140,7 +171,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        closeActiveSession("Companion closed.")
         linkExecutor.shutdownNow()
+        sendExecutor.shutdownNow()
         super.onDestroy()
     }
 
@@ -167,13 +200,88 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun persistentDeviceId(): String {
+        val prefs = getSharedPreferences("mirrora_link", Context.MODE_PRIVATE)
+        val existing = prefs.getString("device_id", null)
+        if (!existing.isNullOrBlank()) return existing
+        val created = "android-${UUID.randomUUID()}"
+        prefs.edit().putString("device_id", created).apply()
+        return created
+    }
+
     private fun handleDeepLink(intent: Intent?) {
         val data = intent?.data ?: return
         if (data.scheme == "mirrora" && data.host == "pair") {
             val raw = data.toString()
             selectTab("link")
             pairUriInput.setText(raw)
-            attemptLinkPairing(raw)
+            // Require explicit user confirmation before opening a network connection.
+            linkStatusText.text = try {
+                val p = MirroraLinkClient.parsePairingUri(raw)
+                val shortFp = p.expectedFingerprint.take(8).uppercase() + "..." + p.expectedFingerprint.takeLast(8).uppercase()
+                "Ready to pair with ${p.name} (${p.host}:${p.port}, pin $shortFp). Tap 'Pair (Pinned TLS 1.3)' to confirm."
+            } catch (e: Exception) {
+                "Invalid pairing URI: ${e.message}"
+            }
+        }
+    }
+
+    private fun setSessionUiConnected(connected: Boolean) {
+        disconnectLinkBtn.isEnabled = connected
+        sendClipboardBtn.isEnabled = connected
+    }
+
+    private fun closeActiveSession(reason: String) {
+        val out = activeOut
+        val sock = activeSocket
+        activeOut = null
+        activeSocket = null
+        if (out != null) {
+            sendExecutor.execute {
+                try {
+                    MirroraLinkClient.writeFrame(out, MirroraLinkClient.disconnectFrame(reason))
+                } catch (_: Exception) {
+                }
+                try {
+                    sock?.close()
+                } catch (_: Exception) {
+                }
+            }
+        } else {
+            try {
+                sock?.close()
+            } catch (_: Exception) {
+            }
+        }
+        runOnUiThread {
+            setSessionUiConnected(false)
+            linkStatusText.text = reason
+        }
+    }
+
+    private fun sendClipboardOverLink(text: String) {
+        val out = activeOut
+        if (out == null || activeSocket == null) {
+            Toast.makeText(this, "Pair over TLS 1.3 Link first.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val frame = try {
+            MirroraLinkClient.clipboardFrame(text)
+        } catch (e: Exception) {
+            Toast.makeText(this, e.message ?: "Invalid clipboard text.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        sendExecutor.execute {
+            val ok = try {
+                MirroraLinkClient.writeFrame(out, frame)
+                true
+            } catch (e: Exception) {
+                runOnUiThread { linkStatusText.text = "Send failed: ${e.message}" }
+                false
+            }
+            if (ok) {
+                runOnUiThread { Toast.makeText(this, "Sent over pinned TLS 1.3 Link", Toast.LENGTH_SHORT).show() }
+            }
         }
     }
 
@@ -184,31 +292,95 @@ class MainActivity : AppCompatActivity() {
             linkStatusText.text = "Invalid URI: ${e.message}"
             return
         }
+        if (!MirroraLinkClient.isLocalLanAddress(payload.host)) {
+            linkStatusText.text = "Blocked non-LAN address: ${payload.host}"
+            return
+        }
+        closeActiveSession("Opening new TLS 1.3 session...")
         linkStatusText.text = "Connecting to ${payload.host}:${payload.port} with pinned TLS 1.3..."
-        val deviceId = "android-${UUID.randomUUID()}"
+        val deviceId = persistentDeviceId()
         val deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
         linkExecutor.execute {
-            val resultText = try {
-                MirroraLinkClient.connectPinnedTls13(
+            try {
+                val socket = MirroraLinkClient.connectPinnedTls13(
                     payload.host,
                     payload.port,
                     payload.expectedFingerprint,
-                ).use { socket ->
-                    val out = DataOutputStream(socket.outputStream)
-                    val input = DataInputStream(socket.inputStream)
-                    MirroraLinkClient.writeFrame(out, MirroraLinkClient.pairRequestFrame(payload, deviceId, deviceName))
-                    val reply = MirroraLinkClient.readFrame(input)
-                    val ok = reply.optBoolean("ok", false)
-                    if (ok) {
-                        "Paired over pinned TLS 1.3 with ${reply.optString("name", payload.name)}."
-                    } else {
-                        "Server rejected pairing: ${reply.optString("error", "unknown error")}"
+                )
+                socket.soTimeout = 0 // Keep session open for incoming frames.
+                val out = DataOutputStream(socket.outputStream)
+                val input = DataInputStream(socket.inputStream)
+                MirroraLinkClient.writeFrame(out, MirroraLinkClient.pairRequestFrame(payload, deviceId, deviceName))
+                val reply = MirroraLinkClient.readFrame(input)
+                if (!reply.optBoolean("ok", false)) {
+                    socket.close()
+                    val err = reply.optString("error", "unknown error")
+                    runOnUiThread {
+                        setSessionUiConnected(false)
+                        linkStatusText.text = "Server rejected pairing: $err"
+                    }
+                    return@execute
+                }
+                val hostName = reply.optString("name", payload.name)
+                getSharedPreferences("mirrora_link", Context.MODE_PRIVATE).edit()
+                    .putString("pinned_fp", payload.expectedFingerprint)
+                    .putString("pinned_host", "${payload.host}:${payload.port}")
+                    .putString("pinned_name", hostName)
+                    .apply()
+
+                activeSocket = socket
+                activeOut = out
+                runOnUiThread {
+                    setSessionUiConnected(true)
+                    linkStatusText.text = "Connected (pinned TLS 1.3) to $hostName. Sending & receiving enabled."
+                }
+
+                // Receive loop: handles ping/pong keepalives and incoming clipboard frames.
+                while (activeSocket === socket && !socket.isClosed) {
+                    val frame = MirroraLinkClient.readFrame(input)
+                    when (frame.optString("type")) {
+                        "ping" -> {
+                            val nonce = frame.optLong("nonce", 0L)
+                            sendExecutor.execute {
+                                try {
+                                    MirroraLinkClient.writeFrame(out, MirroraLinkClient.pongFrame(nonce))
+                                } catch (_: Exception) {
+                                }
+                            }
+                        }
+                        "clipboard" -> {
+                            val text = frame.optString("text", "")
+                            if (text.isNotEmpty() && !text.contains('\u0000')) {
+                                lastReceivedClipboard = text
+                                runOnUiThread {
+                                    receivedClipboardText.text = "Received (${text.length} chars): ${text.take(240)}"
+                                    copyReceivedBtn.isEnabled = true
+                                }
+                                sendExecutor.execute {
+                                    try {
+                                        MirroraLinkClient.writeFrame(out, MirroraLinkClient.clipboardAckFrame(true))
+                                    } catch (_: Exception) {
+                                    }
+                                }
+                            } else {
+                                sendExecutor.execute {
+                                    try {
+                                        MirroraLinkClient.writeFrame(out, MirroraLinkClient.clipboardAckFrame(false, "Invalid clipboard payload"))
+                                    } catch (_: Exception) {
+                                    }
+                                }
+                            }
+                        }
+                        "disconnect", "error" -> break
                     }
                 }
+                closeActiveSession("Session closed.")
             } catch (e: Exception) {
-                "TLS 1.3 Link failed: ${e.message}"
+                runOnUiThread {
+                    setSessionUiConnected(false)
+                    linkStatusText.text = "TLS 1.3 Link failed: ${e.message}"
+                }
             }
-            runOnUiThread { linkStatusText.text = resultText }
         }
     }
 

@@ -95,11 +95,27 @@ pub fn downloads_dir(state: &AppState) -> PathBuf {
             return p;
         }
     }
-    // Prefer the OS Downloads folder; fall back to the app data directory.
+    // Prefer the OS Downloads folder across Windows, Linux (XDG/HOME), and macOS.
+    #[cfg(windows)]
     if let Ok(profile) = std::env::var("USERPROFILE") {
         let candidate = Path::new(&profile).join("Downloads");
         if candidate.is_dir() {
             return candidate;
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        if let Ok(xdg) = std::env::var("XDG_DOWNLOAD_DIR") {
+            let candidate = PathBuf::from(xdg);
+            if candidate.is_absolute() && candidate.is_dir() {
+                return candidate;
+            }
+        }
+        if let Ok(home) = std::env::var("HOME") {
+            let candidate = Path::new(&home).join("Downloads");
+            if candidate.is_dir() {
+                return candidate;
+            }
         }
     }
     state.data_dir.join("downloads")

@@ -118,7 +118,12 @@ fn insert(app: &AppHandle, state: &AppState, entry: &ClipboardEntry) -> AppResul
     let key = state
         .clipboard_key
         .as_ref()
-        .ok_or_else(|| coded("secret_store_unavailable", "Windows Credential Manager is unavailable; refusing to store clipboard text unencrypted."))?;
+        .ok_or_else(|| {
+            coded(
+                "secret_store_unavailable",
+                format!("{} is unavailable; refusing to store clipboard text unencrypted.", crate::state::credential_store_name()),
+            )
+        })?;
     let mut stored = entry.clone();
     stored.text = encrypt_text(key, &entry.text)?;
     state.db.put_json("clipboard_history", &stored.id, &stored, "ts")?;

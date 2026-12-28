@@ -20,6 +20,25 @@ const KEYRING_IDENTITY_USER: &str = "link-identity";
 const KEYRING_VAULT_USER: &str = "vault-key";
 const KEYRING_CLIPBOARD_USER: &str = "clipboard-db-key";
 
+pub fn credential_store_name() -> &'static str {
+    #[cfg(target_os = "windows")]
+    {
+        "Windows Credential Manager"
+    }
+    #[cfg(target_os = "linux")]
+    {
+        "Secret Service (Linux Keyring)"
+    }
+    #[cfg(target_os = "macos")]
+    {
+        "macOS Keychain"
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
+    {
+        "OS Credential Store"
+    }
+}
+
 #[derive(Default, Clone)]
 pub struct PrivacyState {
     pub locked: bool,
@@ -156,7 +175,7 @@ impl AppState {
                 name: id.name.clone(),
                 fingerprint: mirrora_net::format_fingerprint(&id.fingerprint),
                 algorithm: "ECDSA P-256 · SHA-256 certificate fingerprint".into(),
-                storage: "Windows Credential Manager".into(),
+                storage: credential_store_name().into(),
                 created_at: self.identity_created_at,
             },
             None => IdentityInfo {
@@ -224,15 +243,16 @@ fn load_identity(db: &Db, device_name: &str) -> (Option<DeviceIdentity>, Option<
         .and_then(|s| s.parse().ok())
         .unwrap_or_else(now_ms);
 
+    let store = credential_store_name();
     let entry = match keyring::Entry::new(KEYRING_SERVICE, KEYRING_IDENTITY_USER) {
         Ok(e) => e,
-        Err(e) => return (None, Some(format!("Windows Credential Manager is unavailable: {e}")), created_at),
+        Err(e) => return (None, Some(format!("{store} is unavailable: {e}")), created_at),
     };
 
     let existing = match entry.get_password() {
         Ok(secret) => Some(secret),
         Err(keyring::Error::NoEntry) => None,
-        Err(e) => return (None, Some(format!("Unable to read the MIRRORA Link identity from Windows Credential Manager: {e}")), created_at),
+        Err(e) => return (None, Some(format!("Unable to read the MIRRORA Link identity from {store}: {e}")), created_at),
     };
 
     let mut device_id = db.kv_get("identity_device_id").ok().flatten().filter(|s| !s.is_empty());
@@ -270,7 +290,7 @@ fn load_identity(db: &Db, device_name: &str) -> (Option<DeviceIdentity>, Option<
             Err(e) => return (None, Some(format!("Unable to encode identity: {e}")), created_at),
         };
         if let Err(e) = entry.set_password(&json) {
-            return (None, Some(format!("Unable to store the Link identity in Windows Credential Manager: {e}")), created_at);
+            return (None, Some(format!("Unable to store the Link identity in {store}: {e}")), created_at);
         }
         let _ = db.kv_set("identity_device_id", &id);
         let _ = db.kv_set("identity_created_at", &created_at.to_string());

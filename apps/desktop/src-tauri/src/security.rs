@@ -346,7 +346,24 @@ fn memory_info() -> (Option<u64>, Option<u64>) {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+fn memory_info() -> (Option<u64>, Option<u64>) {
+    let Ok(text) = std::fs::read_to_string("/proc/meminfo") else {
+        return (None, None);
+    };
+    let mut total_kb: Option<u64> = None;
+    let mut avail_kb: Option<u64> = None;
+    for line in text.lines() {
+        if let Some(rest) = line.strip_prefix("MemTotal:") {
+            total_kb = rest.split_whitespace().next().and_then(|v| v.parse().ok());
+        } else if let Some(rest) = line.strip_prefix("MemAvailable:") {
+            avail_kb = rest.split_whitespace().next().and_then(|v| v.parse().ok());
+        }
+    }
+    (total_kb.map(|k| k / 1024), avail_kb.map(|k| k / 1024))
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 fn memory_info() -> (Option<u64>, Option<u64>) {
     (None, None)
 }

@@ -221,15 +221,33 @@
                         android:textColorHint="#6B7280"
                         android:textSize="12sp" />
 
-                    <Button
-                        android:id="@+id/pairLinkBtn"
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:backgroundTint="#7C5CFF"
-                        android:text="Pair over Pinned TLS 1.3"
-                        android:textAllCaps="false"
-                        android:textColor="#FFFFFF" />
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/pairLinkBtn"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:backgroundTint="#7C5CFF"
+                            android:text="Pair (Pinned TLS 1.3)"
+                            android:textAllCaps="false"
+                            android:textColor="#FFFFFF" />
+
+                        <Button
+                            android:id="@+id/disconnectLinkBtn"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:backgroundTint="#252830"
+                            android:enabled="false"
+                            android:text="Disconnect"
+                            android:textAllCaps="false"
+                            android:textColor="#ECEEF2" />
+                    </LinearLayout>
 
                     <TextView
                         android:id="@+id/linkStatusText"
@@ -271,13 +289,53 @@
                         android:textColorHint="#6B7280"
                         android:textSize="13sp" />
 
-                    <Button
-                        android:id="@+id/copySnippetBtn"
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/sendClipboardBtn"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:backgroundTint="#7C5CFF"
+                            android:enabled="false"
+                            android:text="Send via TLS 1.3"
+                            android:textAllCaps="false"
+                            android:textColor="#FFFFFF" />
+
+                        <Button
+                            android:id="@+id/copySnippetBtn"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:backgroundTint="#252830"
+                            android:text="Copy locally"
+                            android:textAllCaps="false"
+                            android:textColor="#ECEEF2" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/receivedClipboardText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:fontFamily="monospace"
+                        android:text="No clipboard text received yet."
+                        android:textColor="#98A0AE"
+                        android:textSize="12sp" />
+
+                    <Button
+                        android:id="@+id/copyReceivedBtn"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
                         android:backgroundTint="#252830"
-                        android:text="Copy to Android clipboard"
+                        android:enabled="false"
+                        android:text="Copy received text to Android clipboard"
                         android:textAllCaps="false"
                         android:textColor="#ECEEF2" />
                 </LinearLayout>
@@ -383,7 +441,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
                         android:lineSpacingExtra="6dp"
-                        android:text="Transport: TLS 1.3 with SHA-256 certificate pinning\nBackup: Disabled (allowBackup=false)\nDangerous permissions: None requested\nBackground listeners: None\nCloud telemetry: None"
+                        android:text="Transport: TLS 1.3 with SHA-256 pinning (LAN-only)\nDeep links: Require explicit tap before connecting\nBackup: Disabled (allowBackup=false)\nDangerous permissions: None requested\nCloud telemetry: None"
                         android:textColor="#34D399"
                         android:textSize="13sp" />
 

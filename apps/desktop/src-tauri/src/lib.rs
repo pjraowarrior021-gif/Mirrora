@@ -105,7 +105,11 @@ pub fn run() {
                 &format!(
                     "MIRRORA {} opened. Link listener is off by default. Identity: {}. ADB: {}.",
                     mirrora_core::APP_VERSION,
-                    if state.identity.is_some() { "ready (Windows Credential Manager)" } else { "unavailable" },
+                    if state.identity.is_some() {
+                        format!("ready ({})", crate::state::credential_store_name())
+                    } else {
+                        "unavailable".into()
+                    },
                     state.adb.binary().display()
                 ),
             );
