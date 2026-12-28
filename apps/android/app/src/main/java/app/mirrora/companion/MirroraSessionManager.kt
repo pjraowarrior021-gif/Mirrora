@@ -305,6 +305,9 @@ class MirroraSessionManager(
                     is LinkProtocol.IncomingMessage.Unknown -> {
                         // Ignore duplicate hello / ack / unknown frames safely.
                     }
+                    else -> {
+                        // Extended M3-M7 frames handled by dedicated modules.
+                    }
                 }
             }
         } catch (e: Exception) {

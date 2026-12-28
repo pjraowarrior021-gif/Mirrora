@@ -113,6 +113,16 @@ object LinkProtocol {
             val capabilities: List<String> = listOf(CAP_CLIPBOARD),
         ) : IncomingMessage()
 
+        data class PairRequest(
+            val code: String,
+            val token: String?,
+            val deviceId: String,
+            val name: String,
+            val platform: String,
+            val expectedServerFingerprint: String?,
+            val capabilities: List<String> = listOf(CAP_CLIPBOARD),
+        ) : IncomingMessage()
+
         data class PairResponse(
             val ok: Boolean,
             val error: String?,
@@ -484,6 +494,15 @@ object LinkProtocol {
                 platform = json.optString("platform", "unknown"),
                 fingerprint = json.optString("fingerprint", "").lowercase(Locale.US),
                 protocol = json.optInt("protocol", 0),
+                capabilities = json.optStringList("capabilities").ifEmpty { listOf(CAP_CLIPBOARD) },
+            )
+            "pair_request" -> IncomingMessage.PairRequest(
+                code = json.optString("code", ""),
+                token = json.optNullableString("token"),
+                deviceId = json.optString("device_id", ""),
+                name = json.optString("name", "MIRRORA device"),
+                platform = json.optString("platform", "unknown"),
+                expectedServerFingerprint = json.optNullableString("expected_server_fingerprint")?.lowercase(Locale.US),
                 capabilities = json.optStringList("capabilities").ifEmpty { listOf(CAP_CLIPBOARD) },
             )
             "pair_response" -> IncomingMessage.PairResponse(
