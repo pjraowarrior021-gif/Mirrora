@@ -1,5 +1,6 @@
 package app.mirrora.companion
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
@@ -22,6 +23,7 @@ class ClipboardTileService : TileService() {
         }
     }
 
+    @SuppressLint("StartActivityAndCollapseDeprecated")
     override fun onClick() {
         super.onClick()
         val intent = Intent(this, ClipboardRelayActivity::class.java).apply {

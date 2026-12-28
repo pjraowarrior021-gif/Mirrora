@@ -168,13 +168,17 @@ fn direct_path_name(p: &Path) -> Option<std::ffi::OsString> {
 }
 
 pub fn hidden_command(program: impl AsRef<std::ffi::OsStr>) -> Command {
-    let mut cmd = Command::new(program);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
+        let mut cmd = Command::new(program);
         cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        cmd
     }
-    cmd
+    #[cfg(not(windows))]
+    {
+        Command::new(program)
+    }
 }
 
 /// Probe a local tool for the About/Tooling screens. Never fabricates availability.
