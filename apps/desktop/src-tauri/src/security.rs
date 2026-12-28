@@ -56,7 +56,10 @@ pub fn is_locked(state: &AppState) -> bool {
 
 pub fn ensure_unlocked(state: &AppState) -> AppResult<()> {
     if is_locked(state) {
-        Err(coded("privacy_locked", "Emergency Privacy Lock is active. Unlock MIRRORA to continue."))
+        Err(coded(
+            "privacy_locked",
+            "Emergency Privacy Lock is active. Unlock MIRRORA to continue.",
+        ))
     } else {
         Ok(())
     }
@@ -68,7 +71,13 @@ pub fn pin_is_set(state: &AppState) -> bool {
 
 pub fn privacy_status(state: &AppState) -> PrivacyStatus {
     let p = state.privacy.lock().clone();
-    PrivacyStatus { locked: p.locked, locked_at: p.locked_at, pin_set: pin_is_set(state), failed_attempts: p.failed_unlocks, lockout_until: p.lockout_until }
+    PrivacyStatus {
+        locked: p.locked,
+        locked_at: p.locked_at,
+        pin_set: pin_is_set(state),
+        failed_attempts: p.failed_unlocks,
+        lockout_until: p.lockout_until,
+    }
 }
 
 fn emit_privacy(app: &AppHandle, state: &AppState) {
@@ -85,7 +94,9 @@ fn hash_pin(pin: &str) -> AppResult<String> {
 
 fn verify_pin(pin: &str, encoded_hash: &str) -> bool {
     match PasswordHash::new(encoded_hash) {
-        Ok(parsed) => Argon2::default().verify_password(pin.as_bytes(), &parsed).is_ok(),
+        Ok(parsed) => Argon2::default()
+            .verify_password(pin.as_bytes(), &parsed)
+            .is_ok(),
         Err(_) => false,
     }
 }
@@ -97,23 +108,37 @@ pub(crate) fn validate_privacy_secret(raw: &str) -> Result<String, &'static str>
         return Err("The Emergency Privacy Lock PIN or passphrase must be 4–64 characters.");
     }
     if secret.chars().any(|c| c.is_control()) {
-        return Err("The Emergency Privacy Lock PIN or passphrase cannot contain control characters.");
+        return Err(
+            "The Emergency Privacy Lock PIN or passphrase cannot contain control characters.",
+        );
     }
     Ok(secret.to_string())
 }
 
-pub fn privacy_set_pin(app: &AppHandle, state: &AppState, pin: Option<String>) -> AppResult<PrivacyStatus> {
+pub fn privacy_set_pin(
+    app: &AppHandle,
+    state: &AppState,
+    pin: Option<String>,
+) -> AppResult<PrivacyStatus> {
     ensure_unlocked(state)?;
     match pin {
         Some(raw) => {
-            let pin = validate_privacy_secret(&raw).map_err(|msg| coded("invalid_arguments", msg))?;
+            let pin =
+                validate_privacy_secret(&raw).map_err(|msg| coded("invalid_arguments", msg))?;
             let hash = hash_pin(&pin)?;
             state.db.kv_set(PIN_HASH_KEY, &hash)?;
             state.audit(app, "security", "warning", "You", "Privacy Lock secret changed", "A new PIN/passphrase was set for Emergency Privacy Lock. It is stored only as an Argon2id hash.");
         }
         None => {
             state.db.kv_delete(PIN_HASH_KEY)?;
-            state.audit(app, "security", "warning", "You", "Privacy Lock PIN removed", "Emergency Privacy Lock can now be released without a PIN on this computer.");
+            state.audit(
+                app,
+                "security",
+                "warning",
+                "You",
+                "Privacy Lock PIN removed",
+                "Emergency Privacy Lock can now be released without a PIN on this computer.",
+            );
         }
     }
     emit_privacy(app, state);
@@ -157,7 +182,10 @@ pub fn privacy_lock(app: &AppHandle, state: &Arc<AppState>) {
     if let Ok(devices) = crate::devices::load_all(&state.db) {
         for mut dev in devices {
             let mut changed = false;
-            for perm in [mirrora_core::Permission::Clipboard, mirrora_core::Permission::PersistentSession] {
+            for perm in [
+                mirrora_core::Permission::Clipboard,
+                mirrora_core::Permission::PersistentSession,
+            ] {
                 if dev.has_permission(perm, now_ms()) {
                     dev.revoke(perm);
                     changed = true;
@@ -188,7 +216,11 @@ pub fn privacy_lock(app: &AppHandle, state: &Arc<AppState>) {
     let _ = app.emit("privacy-lock-engaged", ());
 }
 
-pub fn privacy_unlock(app: &AppHandle, state: &AppState, pin: Option<String>) -> AppResult<PrivacyStatus> {
+pub fn privacy_unlock(
+    app: &AppHandle,
+    state: &AppState,
+    pin: Option<String>,
+) -> AppResult<PrivacyStatus> {
     let now = now_ms();
     {
         let p = state.privacy.lock().clone();
@@ -198,7 +230,10 @@ pub fn privacy_unlock(app: &AppHandle, state: &AppState, pin: Option<String>) ->
         if let Some(until) = p.lockout_until {
             if until > now {
                 let secs = (until - now) / 1000 + 1;
-                return Err(coded("rate_limited", format!("Too many incorrect PIN attempts. Try again in {secs} seconds.")));
+                return Err(coded(
+                    "rate_limited",
+                    format!("Too many incorrect PIN attempts. Try again in {secs} seconds."),
+                ));
             }
         }
     }
@@ -206,7 +241,10 @@ pub fn privacy_unlock(app: &AppHandle, state: &AppState, pin: Option<String>) ->
     if let Some(hash) = stored {
         let candidate = pin.unwrap_or_default();
         if candidate.trim().is_empty() {
-            return Err(coded("pin_required", "Enter your Emergency Privacy Lock PIN to unlock MIRRORA."));
+            return Err(coded(
+                "pin_required",
+                "Enter your Emergency Privacy Lock PIN to unlock MIRRORA.",
+            ));
         }
         if !verify_pin(candidate.trim(), &hash) {
             let mut p = state.privacy.lock();
@@ -216,14 +254,39 @@ pub fn privacy_unlock(app: &AppHandle, state: &AppState, pin: Option<String>) ->
                 p.failed_unlocks = 0;
                 p.lockout_until = Some(now + UNLOCK_LOCKOUT_MS);
                 drop(p);
-                state.audit(app, "security", "critical", "System", "Privacy Lock unlock locked out", "Five incorrect PIN attempts were made. Unlocking is paused for 60 seconds.");
+                state.audit(
+                    app,
+                    "security",
+                    "critical",
+                    "System",
+                    "Privacy Lock unlock locked out",
+                    "Five incorrect PIN attempts were made. Unlocking is paused for 60 seconds.",
+                );
                 emit_privacy(app, state);
-                return Err(coded("rate_limited", "Too many incorrect PIN attempts. Unlocking is paused for 60 seconds."));
+                return Err(coded(
+                    "rate_limited",
+                    "Too many incorrect PIN attempts. Unlocking is paused for 60 seconds.",
+                ));
             }
             drop(p);
-            state.audit(app, "security", "warning", "System", "Privacy Lock unlock failed", &format!("An incorrect PIN was entered ({attempts} of {MAX_UNLOCK_FAILURES} attempts)."));
+            state.audit(
+                app,
+                "security",
+                "warning",
+                "System",
+                "Privacy Lock unlock failed",
+                &format!(
+                    "An incorrect PIN was entered ({attempts} of {MAX_UNLOCK_FAILURES} attempts)."
+                ),
+            );
             emit_privacy(app, state);
-            return Err(coded("invalid_pin", format!("Incorrect PIN. {} attempt(s) remaining.", MAX_UNLOCK_FAILURES - attempts)));
+            return Err(coded(
+                "invalid_pin",
+                format!(
+                    "Incorrect PIN. {} attempt(s) remaining.",
+                    MAX_UNLOCK_FAILURES - attempts
+                ),
+            ));
         }
     }
     {
@@ -240,17 +303,31 @@ pub fn privacy_unlock(app: &AppHandle, state: &AppState, pin: Option<String>) ->
 
 // ---------------- Audit log ----------------
 
-pub fn list_audit(state: &AppState, limit: Option<u32>, category: Option<String>, severity: Option<String>, query: Option<String>) -> AppResult<Vec<mirrora_core::AuditEntry>> {
-    let mut entries = state.db.list_audit(limit.unwrap_or(4000).clamp(1, 20_000) as usize)?;
+pub fn list_audit(
+    state: &AppState,
+    limit: Option<u32>,
+    category: Option<String>,
+    severity: Option<String>,
+    query: Option<String>,
+) -> AppResult<Vec<mirrora_core::AuditEntry>> {
+    let mut entries = state
+        .db
+        .list_audit(limit.unwrap_or(4000).clamp(1, 20_000) as usize)?;
     if let Some(cat) = category.filter(|c| !c.is_empty() && c != "all") {
         entries.retain(|e| e.category == cat);
     }
     if let Some(sev) = severity.filter(|s| !s.is_empty() && s != "all") {
         entries.retain(|e| e.severity == sev);
     }
-    if let Some(q) = query.map(|q| q.trim().to_lowercase()).filter(|q| !q.is_empty()) {
+    if let Some(q) = query
+        .map(|q| q.trim().to_lowercase())
+        .filter(|q| !q.is_empty())
+    {
         entries.retain(|e| {
-            e.action.to_lowercase().contains(&q) || e.detail.to_lowercase().contains(&q) || e.actor.to_lowercase().contains(&q) || e.category.to_lowercase().contains(&q)
+            e.action.to_lowercase().contains(&q)
+                || e.detail.to_lowercase().contains(&q)
+                || e.actor.to_lowercase().contains(&q)
+                || e.category.to_lowercase().contains(&q)
         });
     }
     Ok(entries)
@@ -258,7 +335,14 @@ pub fn list_audit(state: &AppState, limit: Option<u32>, category: Option<String>
 
 pub fn clear_audit(app: &AppHandle, state: &AppState) -> AppResult<()> {
     state.db.clear_audit()?;
-    state.audit(app, "security", "warning", "You", "Audit log cleared", "All previous audit entries were deleted by the user.");
+    state.audit(
+        app,
+        "security",
+        "warning",
+        "You",
+        "Audit log cleared",
+        "All previous audit entries were deleted by the user.",
+    );
     Ok(())
 }
 
@@ -276,7 +360,10 @@ pub fn export_audit(app: &AppHandle, state: &AppState, path: Option<String>) -> 
         None => {
             let dir = state.data_dir.join("exports");
             std::fs::create_dir_all(&dir)?;
-            dir.join(format!("mirrora-audit-{}.json", chrono::Local::now().format("%Y%m%d-%H%M%S")))
+            dir.join(format!(
+                "mirrora-audit-{}.json",
+                chrono::Local::now().format("%Y%m%d-%H%M%S")
+            ))
         }
     };
     if let Some(parent) = target.parent() {
@@ -292,7 +379,18 @@ pub fn export_audit(app: &AppHandle, state: &AppState, path: Option<String>) -> 
     let json = serde_json::to_string_pretty(&payload)?;
     let final_path = unique_destination(&target);
     std::fs::write(&final_path, json)?;
-    state.audit(app, "security", "info", "You", "Audit log exported", &format!("{} entries exported as plaintext JSON to {}.", entries.len(), final_path.display()));
+    state.audit(
+        app,
+        "security",
+        "info",
+        "You",
+        "Audit log exported",
+        &format!(
+            "{} entries exported as plaintext JSON to {}.",
+            entries.len(),
+            final_path.display()
+        ),
+    );
     Ok(final_path.to_string_lossy().to_string())
 }
 
@@ -300,8 +398,14 @@ fn unique_destination(target: &std::path::Path) -> std::path::PathBuf {
     if !target.exists() {
         return target.to_path_buf();
     }
-    let stem = target.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "export".into());
-    let ext = target.extension().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "json".into());
+    let stem = target
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "export".into());
+    let ext = target
+        .extension()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "json".into());
     let parent = target.parent().unwrap_or(std::path::Path::new("."));
     for i in 1..=9999 {
         let candidate = parent.join(format!("{stem} ({i}).{ext}"));
@@ -316,7 +420,10 @@ fn unique_destination(target: &std::path::Path) -> std::path::PathBuf {
 pub fn apply_audit_retention(state: &AppState) {
     let days = state.settings.read().audit_retention_days as i64;
     let cutoff = now_ms() - days.max(1) * 24 * 3600 * 1000;
-    if let Ok(conn) = state.db.lock().execute("DELETE FROM audit_log WHERE ts < ?1", rusqlite::params![cutoff]) {
+    if let Ok(conn) = state.db.lock().execute(
+        "DELETE FROM audit_log WHERE ts < ?1",
+        rusqlite::params![cutoff],
+    ) {
         let _ = conn;
     }
 }
@@ -340,13 +447,33 @@ fn memory_info() -> (Option<u64>, Option<u64>) {
     // SAFETY: MEMORYSTATUSEX is a plain-old-data struct with dwLength initialized as required.
     let ok = unsafe { GlobalMemoryStatusEx(&mut mem) };
     if ok != 0 {
-        (Some(mem.ullTotalPhys / (1024 * 1024)), Some(mem.ullAvailPhys / (1024 * 1024)))
+        (
+            Some(mem.ullTotalPhys / (1024 * 1024)),
+            Some(mem.ullAvailPhys / (1024 * 1024)),
+        )
     } else {
         (None, None)
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+fn memory_info() -> (Option<u64>, Option<u64>) {
+    let Ok(text) = std::fs::read_to_string("/proc/meminfo") else {
+        return (None, None);
+    };
+    let mut total_kb: Option<u64> = None;
+    let mut avail_kb: Option<u64> = None;
+    for line in text.lines() {
+        if let Some(rest) = line.strip_prefix("MemTotal:") {
+            total_kb = rest.split_whitespace().next().and_then(|v| v.parse().ok());
+        } else if let Some(rest) = line.strip_prefix("MemAvailable:") {
+            avail_kb = rest.split_whitespace().next().and_then(|v| v.parse().ok());
+        }
+    }
+    (total_kb.map(|k| k / 1024), avail_kb.map(|k| k / 1024))
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 fn memory_info() -> (Option<u64>, Option<u64>) {
     (None, None)
 }
@@ -355,7 +482,9 @@ pub fn health_snapshot(state: &AppState) -> HealthSnapshot {
     let db_path = state.data_dir.join("mirrora.db");
     let mut db_bytes = std::fs::metadata(&db_path).map(|m| m.len()).unwrap_or(0);
     for suffix in ["-wal", "-shm"] {
-        db_bytes += std::fs::metadata(format!("{}{suffix}", db_path.display())).map(|m| m.len()).unwrap_or(0);
+        db_bytes += std::fs::metadata(format!("{}{suffix}", db_path.display()))
+            .map(|m| m.len())
+            .unwrap_or(0);
     }
     let (total, avail) = memory_info();
     let settings = state.settings.read().clone();

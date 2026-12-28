@@ -6,8 +6,8 @@ use crate::link;
 use crate::state::AppState;
 use mirrora_adb::{AdbDeviceSnapshot, AdbEntry, MdnsService};
 use mirrora_core::{
-    now_ms, BatteryInfo, Device, DeviceKind, DeviceStatus, FeatureCapability, Permission, ScreenInfo,
-    StorageInfo, SupportStatus, Transport, TrustState,
+    now_ms, BatteryInfo, Device, DeviceKind, DeviceStatus, FeatureCapability, Permission,
+    ScreenInfo, StorageInfo, SupportStatus, Transport, TrustState,
 };
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -16,7 +16,13 @@ use tauri::{AppHandle, Emitter};
 
 pub fn load_all(db: &crate::db::Db) -> AppResult<Vec<Device>> {
     let mut devices: Vec<Device> = db.list_json("devices", "updated_at DESC")?;
-    devices.sort_by(|a, b| b.online.cmp(&a.online).then_with(|| a.display_name().to_lowercase().cmp(&b.display_name().to_lowercase())));
+    devices.sort_by(|a, b| {
+        b.online.cmp(&a.online).then_with(|| {
+            a.display_name()
+                .to_lowercase()
+                .cmp(&b.display_name().to_lowercase())
+        })
+    });
     Ok(devices)
 }
 
@@ -45,7 +51,11 @@ pub fn emit_all(app: &AppHandle, devices: &[Device]) {
 }
 
 pub fn classify_transport(serial: &str) -> Transport {
-    if serial.contains(':') || serial.contains("_adb-tls-connect") || serial.ends_with(".local") || serial.starts_with("adb-") && serial.contains("-") && serial.contains('.') {
+    if serial.contains(':')
+        || serial.contains("_adb-tls-connect")
+        || serial.ends_with(".local")
+        || serial.starts_with("adb-") && serial.contains("-") && serial.contains('.')
+    {
         Transport::AdbWifi
     } else {
         Transport::AdbUsb
@@ -108,46 +118,135 @@ pub fn capabilities_for(dev: &Device) -> Vec<FeatureCapability> {
     let mut caps: Vec<F> = Vec::new();
     match dev.transport {
         Transport::AdbUsb | Transport::AdbWifi => {
-            caps.push(F::new("mirror", "Screen mirroring", SupportStatus::Supported, "Launches the scrcpy window for this ADB-authorized device."));
-            caps.push(F::new("input", "Keyboard & mouse control", SupportStatus::Supported, "Forwarded through scrcpy when Remote input is granted."));
+            caps.push(F::new(
+                "mirror",
+                "Screen mirroring",
+                SupportStatus::Supported,
+                "Launches the scrcpy window for this ADB-authorized device.",
+            ));
+            caps.push(F::new(
+                "input",
+                "Keyboard & mouse control",
+                SupportStatus::Supported,
+                "Forwarded through scrcpy when Remote input is granted.",
+            ));
             let audio = match dev.sdk {
-                Some(v) if v >= 30 => F::new("audio", "Audio forwarding", SupportStatus::Supported, "Android 11+ audio capture through scrcpy (Opus)."),
-                Some(_) => F::new("audio", "Audio forwarding", SupportStatus::Unsupported, "Audio capture requires Android 11 (API 30) or newer."),
-                None => F::new("audio", "Audio forwarding", SupportStatus::Partial, "Audio support depends on the device's Android version."),
+                Some(v) if v >= 30 => F::new(
+                    "audio",
+                    "Audio forwarding",
+                    SupportStatus::Supported,
+                    "Android 11+ audio capture through scrcpy (Opus).",
+                ),
+                Some(_) => F::new(
+                    "audio",
+                    "Audio forwarding",
+                    SupportStatus::Unsupported,
+                    "Audio capture requires Android 11 (API 30) or newer.",
+                ),
+                None => F::new(
+                    "audio",
+                    "Audio forwarding",
+                    SupportStatus::Partial,
+                    "Audio support depends on the device's Android version.",
+                ),
             };
             caps.push(audio);
             caps.push(F::new("files", "File transfer", SupportStatus::Supported, "Resumable streaming transfer with SHA-256 verification when the device provides sha256sum."));
-            caps.push(F::new("screenshot", "Screenshots", SupportStatus::Supported, "Capture the display to a PNG through Android's screencap."));
+            caps.push(F::new(
+                "screenshot",
+                "Screenshots",
+                SupportStatus::Supported,
+                "Capture the display to a PNG through Android's screencap.",
+            ));
             let virtual_display = match dev.sdk {
                 Some(v) if v >= 33 => F::new("virtual_display", "Virtual display", SupportStatus::Experimental, "scrcpy --new-display; depends on device Android build (tested only on selected Android 13+ devices)."),
                 _ => F::new("virtual_display", "Virtual display", SupportStatus::Experimental, "Requires a recent Android build; scrcpy may reject it on this device."),
             };
             caps.push(virtual_display);
             if dev.kind == DeviceKind::AndroidTv {
-                caps.push(F::new("tv_remote", "TV remote", SupportStatus::Supported, "D-pad, media, volume and power key events via ADB."));
-                caps.push(F::new("media_url", "Media URL handoff", SupportStatus::Partial, "Opens http(s) URLs with a target app installed on the TV; not Google Cast."));
+                caps.push(F::new(
+                    "tv_remote",
+                    "TV remote",
+                    SupportStatus::Supported,
+                    "D-pad, media, volume and power key events via ADB.",
+                ));
+                caps.push(F::new(
+                    "media_url",
+                    "Media URL handoff",
+                    SupportStatus::Partial,
+                    "Opens http(s) URLs with a target app installed on the TV; not Google Cast.",
+                ));
             } else {
-                caps.push(F::new("media_url", "Media URL handoff", SupportStatus::Partial, "Opens http(s) URLs with an installed app; not Chromecast or DLNA."));
+                caps.push(F::new(
+                    "media_url",
+                    "Media URL handoff",
+                    SupportStatus::Partial,
+                    "Opens http(s) URLs with an installed app; not Chromecast or DLNA.",
+                ));
             }
-            caps.push(F::new("recording", "Screen recording", SupportStatus::Supported, "Records through scrcpy to MP4/MKV in the recordings folder."));
-            caps.push(F::new("camera", "Camera stream (MIRRORA Lens)", SupportStatus::Planned, "Not implemented yet."));
-            caps.push(F::new("notifications", "Notification mirroring", SupportStatus::Planned, "Requires the MIRRORA Android companion, which is not shipped in this build."));
+            caps.push(F::new(
+                "recording",
+                "Screen recording",
+                SupportStatus::Supported,
+                "Records through scrcpy to MP4/MKV in the recordings folder.",
+            ));
+            caps.push(F::new(
+                "camera",
+                "Camera stream (MIRRORA Lens)",
+                SupportStatus::Planned,
+                "Not implemented yet.",
+            ));
+            caps.push(F::new(
+                "notifications",
+                "Notification mirroring",
+                SupportStatus::Planned,
+                "Requires the MIRRORA Android companion, which is not shipped in this build.",
+            ));
         }
         Transport::MirroraLink => {
-            caps.push(F::new("link_channel", "Encrypted Link channel", SupportStatus::Supported, "TLS 1.3 with pinned ECDSA P-256 certificates and manual pairing."));
+            caps.push(F::new(
+                "link_channel",
+                "Encrypted Link channel",
+                SupportStatus::Supported,
+                "TLS 1.3 with pinned ECDSA P-256 certificates and manual pairing.",
+            ));
             caps.push(F::new("link_clipboard", "Clipboard text exchange", SupportStatus::Supported, "Explicit text only, gated by the Clipboard permission and the global clipboard opt-in."));
-            caps.push(F::new("link_screen", "Remote desktop stream", SupportStatus::Planned, "Screen transport over MIRRORA Link is not implemented."));
-            caps.push(F::new("link_remote_input", "Remote mouse & keyboard", SupportStatus::Planned, "Not implemented."));
-            caps.push(F::new("link_files", "File transfer over Link", SupportStatus::Planned, "File transfer over MIRRORA Link is not implemented; use ADB file access."));
+            caps.push(F::new(
+                "link_screen",
+                "Remote desktop stream",
+                SupportStatus::Planned,
+                "Screen transport over MIRRORA Link is not implemented.",
+            ));
+            caps.push(F::new(
+                "link_remote_input",
+                "Remote mouse & keyboard",
+                SupportStatus::Planned,
+                "Not implemented.",
+            ));
+            caps.push(F::new(
+                "link_files",
+                "File transfer over Link",
+                SupportStatus::Planned,
+                "File transfer over MIRRORA Link is not implemented; use ADB file access.",
+            ));
         }
         _ => {
-            caps.push(F::new("unknown", "Capabilities unknown", SupportStatus::Unsupported, "This transport is not supported by any adapter in this build."));
+            caps.push(F::new(
+                "unknown",
+                "Capabilities unknown",
+                SupportStatus::Unsupported,
+                "This transport is not supported by any adapter in this build.",
+            ));
         }
     }
     caps
 }
 
-async fn refresh_entries(app: &AppHandle, state: &Arc<AppState>, entries: &[AdbEntry]) -> AppResult<Vec<Device>> {
+async fn refresh_entries(
+    app: &AppHandle,
+    state: &Arc<AppState>,
+    entries: &[AdbEntry],
+) -> AppResult<Vec<Device>> {
     let now = now_ms();
     let mut all = load_all(&state.db)?;
     let listed: HashSet<String> = entries.iter().map(|e| e.serial.clone()).collect();
@@ -156,7 +255,9 @@ async fn refresh_entries(app: &AppHandle, state: &Arc<AppState>, entries: &[AdbE
     for entry in entries {
         let id = format!("adb:{}", entry.serial);
         let existing = all.iter().find(|d| d.id == id).cloned();
-        let mut dev = existing.clone().unwrap_or_else(|| new_adb_device(&entry.serial, now));
+        let mut dev = existing
+            .clone()
+            .unwrap_or_else(|| new_adb_device(&entry.serial, now));
         let was_online = dev.online && dev.status == DeviceStatus::Online;
         let was_revoked = dev.trust == TrustState::Revoked;
 
@@ -177,7 +278,8 @@ async fn refresh_entries(app: &AppHandle, state: &Arc<AppState>, entries: &[AdbE
             dev.status = DeviceStatus::Unauthorized;
             dev.trust = TrustState::Discovered;
             dev.trust_basis = "Waiting for USB debugging authorization on the device".into();
-            dev.last_error = Some("Authorize this computer in the device's USB debugging dialog.".into());
+            dev.last_error =
+                Some("Authorize this computer in the device's USB debugging dialog.".into());
         } else if entry.is_online() {
             dev.online = true;
             dev.status = DeviceStatus::Online;
@@ -194,7 +296,10 @@ async fn refresh_entries(app: &AppHandle, state: &Arc<AppState>, entries: &[AdbE
             dev.last_error = None;
             dev.last_seen_at = Some(now);
             if dev.name.trim().is_empty() || dev.name == entry.serial {
-                dev.name = entry.model.clone().unwrap_or_else(|| "Android device".into());
+                dev.name = entry
+                    .model
+                    .clone()
+                    .unwrap_or_else(|| "Android device".into());
             }
             if dev.model.is_none() {
                 dev.model = entry.model.clone();
@@ -209,9 +314,15 @@ async fn refresh_entries(app: &AppHandle, state: &Arc<AppState>, entries: &[AdbE
             }
         } else {
             dev.online = false;
-            dev.status = if entry.state == "connecting" { DeviceStatus::Connecting } else { DeviceStatus::Offline };
+            dev.status = if entry.state == "connecting" {
+                DeviceStatus::Connecting
+            } else {
+                DeviceStatus::Offline
+            };
             dev.last_error = Some(match entry.state.as_str() {
-                "offline" => "Device is offline. Reconnect the cable or re-enable wireless debugging.".into(),
+                "offline" => {
+                    "Device is offline. Reconnect the cable or re-enable wireless debugging.".into()
+                }
                 "no permissions" => "The host lacks permission to access the USB device.".into(),
                 other => format!("ADB reports state: {other}"),
             });
@@ -258,11 +369,26 @@ async fn refresh_entries(app: &AppHandle, state: &Arc<AppState>, entries: &[AdbE
         }
     }
 
-    all.sort_by(|a, b| b.online.cmp(&a.online).then_with(|| a.display_name().to_lowercase().cmp(&b.display_name().to_lowercase())));
+    all.sort_by(|a, b| {
+        b.online.cmp(&a.online).then_with(|| {
+            a.display_name()
+                .to_lowercase()
+                .cmp(&b.display_name().to_lowercase())
+        })
+    });
     emit_all(app, &all);
 
     for (device_id, trusted) in transitions {
-        automation::trigger_event(app, state, if trusted { EventKind::TrustedDeviceConnected } else { EventKind::DeviceConnected }, Some(device_id));
+        automation::trigger_event(
+            app,
+            state,
+            if trusted {
+                EventKind::TrustedDeviceConnected
+            } else {
+                EventKind::DeviceConnected
+            },
+            Some(device_id),
+        );
     }
     Ok(all)
 }
@@ -272,7 +398,11 @@ pub async fn refresh_devices(app: AppHandle, state: Arc<AppState>) -> AppResult<
     refresh_inner(app, state, true).await
 }
 
-async fn refresh_inner(app: AppHandle, state: Arc<AppState>, allow_reconnect: bool) -> AppResult<Vec<Device>> {
+async fn refresh_inner(
+    app: AppHandle,
+    state: Arc<AppState>,
+    allow_reconnect: bool,
+) -> AppResult<Vec<Device>> {
     if crate::security::is_locked(&state) {
         return load_all(&state.db);
     }
@@ -293,7 +423,10 @@ async fn refresh_inner(app: AppHandle, state: Arc<AppState>, allow_reconnect: bo
                         dev.online = false;
                         dev.status = DeviceStatus::Offline;
                         dev.updated_at = now_ms();
-                        dev.last_error = Some("ADB is unavailable. Check that Android platform-tools are installed.".into());
+                        dev.last_error = Some(
+                            "ADB is unavailable. Check that Android platform-tools are installed."
+                                .into(),
+                        );
                         let copy = dev.clone();
                         store(&state.db, &copy)?;
                         let _ = app.emit("device-updated", &copy);
@@ -335,7 +468,14 @@ async fn refresh_inner(app: AppHandle, state: Arc<AppState>, allow_reconnect: bo
             for address in candidates {
                 let should_try = state.auto_reconnect_tried.lock().insert(address.clone());
                 if should_try {
-                    state.audit(&app, "connectivity", "info", "System", "Auto-reconnect attempt", &format!("Trying to reconnect previously authorized device at {address}."));
+                    state.audit(
+                        &app,
+                        "connectivity",
+                        "info",
+                        "System",
+                        "Auto-reconnect attempt",
+                        &format!("Trying to reconnect previously authorized device at {address}."),
+                    );
                     if state.adb.connect(&address).await.is_ok() {
                         reconnected = true;
                     }
@@ -395,14 +535,21 @@ fn random_alnum(len: usize) -> String {
     const CHARSET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
     let mut bytes = vec![0u8; len];
     rand::rngs::OsRng.fill_bytes(&mut bytes);
-    bytes.into_iter().map(|b| CHARSET[(b as usize) % CHARSET.len()] as char).collect()
+    bytes
+        .into_iter()
+        .map(|b| CHARSET[(b as usize) % CHARSET.len()] as char)
+        .collect()
 }
 
 pub fn adb_qr_pair_cancel(app: &AppHandle) {
     QR_PAIR_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let _ = app.emit(
         "adb-qr-status",
-        QrPairStatusEvent { status: "cancelled".into(), message: "QR pairing cancelled.".into(), address: None },
+        QrPairStatusEvent {
+            status: "cancelled".into(),
+            message: "QR pairing cancelled.".into(),
+            address: None,
+        },
     );
 }
 
@@ -443,7 +590,11 @@ pub async fn adb_qr_pair_begin(app: AppHandle, state: Arc<AppState>) -> AppResul
             if crate::security::is_locked(&state_bg) {
                 let _ = app_bg.emit(
                     "adb-qr-status",
-                    QrPairStatusEvent { status: "cancelled".into(), message: "Cancelled because Privacy Lock engaged.".into(), address: None },
+                    QrPairStatusEvent {
+                        status: "cancelled".into(),
+                        message: "Cancelled because Privacy Lock engaged.".into(),
+                        address: None,
+                    },
                 );
                 return;
             }
@@ -518,7 +669,9 @@ pub async fn adb_qr_pair_begin(app: AppHandle, state: Arc<AppState>) -> AppResul
                                                     address: Some(conn_addr),
                                                 },
                                             );
-                                            let _ = refresh_devices(app_bg.clone(), state_bg.clone()).await;
+                                            let _ =
+                                                refresh_devices(app_bg.clone(), state_bg.clone())
+                                                    .await;
                                             return;
                                         }
                                     }
@@ -565,10 +718,20 @@ pub async fn adb_qr_pair_begin(app: AppHandle, state: Arc<AppState>) -> AppResul
         }
     });
 
-    Ok(QrPairInfo { service_name, qr_payload, expires_at, ttl_seconds })
+    Ok(QrPairInfo {
+        service_name,
+        qr_payload,
+        expires_at,
+        ttl_seconds,
+    })
 }
 
-pub async fn adb_pair(app: AppHandle, state: Arc<AppState>, address: String, code: String) -> AppResult<String> {
+pub async fn adb_pair(
+    app: AppHandle,
+    state: Arc<AppState>,
+    address: String,
+    code: String,
+) -> AppResult<String> {
     crate::security::ensure_unlocked(&state)?;
     let addr = address.trim().to_string();
     if !is_local_adb_host(&addr) {
@@ -593,12 +756,18 @@ pub async fn adb_pair(app: AppHandle, state: Arc<AppState>, address: String, cod
         "info",
         "You",
         "Wireless debugging paired (TLS)",
-        &format!("Paired securely with {addr} using Android Wireless Debugging (TLS 1.3 + SPAKE2+)."),
+        &format!(
+            "Paired securely with {addr} using Android Wireless Debugging (TLS 1.3 + SPAKE2+)."
+        ),
     );
     Ok(out)
 }
 
-pub async fn adb_connect(app: AppHandle, state: Arc<AppState>, address: String) -> AppResult<Vec<Device>> {
+pub async fn adb_connect(
+    app: AppHandle,
+    state: Arc<AppState>,
+    address: String,
+) -> AppResult<Vec<Device>> {
     crate::security::ensure_unlocked(&state)?;
     let addr = address.trim().to_string();
     if !is_local_adb_host(&addr) {
@@ -627,28 +796,50 @@ pub async fn adb_connect(app: AppHandle, state: Arc<AppState>, address: String) 
     refresh_devices(app, state).await
 }
 
-pub async fn adb_disconnect(app: AppHandle, state: Arc<AppState>, address: String) -> AppResult<Vec<Device>> {
+pub async fn adb_disconnect(
+    app: AppHandle,
+    state: Arc<AppState>,
+    address: String,
+) -> AppResult<Vec<Device>> {
     let addr = address.trim().to_string();
     let out = state.adb.disconnect(Some(&addr)).await.map_err(from_adb)?;
-    state.audit(&app, "connectivity", "info", "You", "ADB disconnect", &format!("Disconnected {addr}: {out}"));
+    state.audit(
+        &app,
+        "connectivity",
+        "info",
+        "You",
+        "ADB disconnect",
+        &format!("Disconnected {addr}: {out}"),
+    );
     refresh_devices(app, state).await
 }
 
-pub async fn adb_tcpip(app: AppHandle, state: Arc<AppState>, device_id: String, port: u16) -> AppResult<String> {
+pub async fn adb_tcpip(
+    app: AppHandle,
+    state: Arc<AppState>,
+    device_id: String,
+    port: u16,
+) -> AppResult<String> {
     crate::security::ensure_unlocked(&state)?;
     if port == 0 {
-        return Err(coded("invalid_arguments", "Port must be between 1 and 65535."));
+        return Err(coded(
+            "invalid_arguments",
+            "Port must be between 1 and 65535.",
+        ));
     }
     let dev = get(&state, &device_id)?;
     if dev.trust != TrustState::Trusted || !dev.online {
-        return Err(coded("device_unavailable", "Connect and authorize the device over USB before enabling wireless ADB."));
+        return Err(coded(
+            "device_unavailable",
+            "Connect and authorize the device over USB before enabling wireless ADB.",
+        ));
     }
-    let serial = dev.serial.clone().ok_or_else(|| coded("device_unavailable", "Device has no ADB serial."))?;
+    let serial = dev
+        .serial
+        .clone()
+        .ok_or_else(|| coded("device_unavailable", "Device has no ADB serial."))?;
     let out = state.adb.tcpip(&serial, port).await.map_err(from_adb)?;
-    let host = dev.address.clone().or_else(|| {
-        // Wireless debugging usually keeps the LAN IP; if unknown, tell the user to read it on the device.
-        None
-    });
+    let host = dev.address.clone();
     let hint = match host {
         Some(h) => format!(" Then run `adb connect {h}` after switching to wireless debugging."),
         None => format!(" On the device, open Wireless debugging to read its IP address, then connect to <ip>:{port}."),
@@ -670,18 +861,19 @@ pub fn set_permission(
     duration_minutes: Option<u32>,
 ) -> AppResult<Device> {
     crate::security::ensure_unlocked(state)?;
-    let perm = Permission::parse(&permission).ok_or_else(|| coded("invalid_arguments", "Unknown permission."))?;
+    let perm = Permission::parse(&permission)
+        .ok_or_else(|| coded("invalid_arguments", "Unknown permission."))?;
     let mut dev = get(state, &device_id)?;
     if dev.trust == TrustState::Revoked {
-        return Err(coded("revoked", "This device has been revoked. Restore trust before granting permissions."));
+        return Err(coded(
+            "revoked",
+            "This device has been revoked. Restore trust before granting permissions.",
+        ));
     }
     let now = now_ms();
     let name = dev.display_name().to_string();
     if granted {
-        let expires_at = match duration_minutes {
-            Some(m) => Some(now + (m.clamp(1, 10_080) as i64) * 60_000),
-            None => None,
-        };
+        let expires_at = duration_minutes.map(|m| now + (m.clamp(1, 10_080) as i64) * 60_000);
         dev.grant(perm, expires_at, now);
         match perm {
             Permission::Clipboard => dev.clipboard_sync = true,
@@ -695,25 +887,46 @@ pub fn set_permission(
         state.audit(
             app,
             "permissions",
-            if perm.sensitivity() == "high" { "warning" } else { "info" },
+            if perm.sensitivity() == "high" {
+                "warning"
+            } else {
+                "info"
+            },
             "You",
             "Permission granted",
             &format!("{} granted to {name} ({expiry}).", perm.label()),
         );
     } else {
         dev.revoke(perm);
-        state.audit(app, "permissions", "info", "You", "Permission revoked", &format!("{} revoked from {name}.", perm.label()));
+        state.audit(
+            app,
+            "permissions",
+            "info",
+            "You",
+            "Permission revoked",
+            &format!("{} revoked from {name}.", perm.label()),
+        );
     }
     save_and_emit(app, state, &dev)?;
     Ok(dev)
 }
 
-pub fn rename_device(app: &AppHandle, state: &AppState, device_id: String, alias: Option<String>) -> AppResult<Device> {
+pub fn rename_device(
+    app: &AppHandle,
+    state: &AppState,
+    device_id: String,
+    alias: Option<String>,
+) -> AppResult<Device> {
     let mut dev = get(state, &device_id)?;
-    let alias = alias.map(|a| a.trim().to_string()).filter(|a| !a.is_empty());
+    let alias = alias
+        .map(|a| a.trim().to_string())
+        .filter(|a| !a.is_empty());
     if let Some(a) = &alias {
         if a.chars().count() > 48 || a.chars().any(|c| c.is_control()) {
-            return Err(coded("invalid_arguments", "Alias must be 48 characters or fewer without control characters."));
+            return Err(coded(
+                "invalid_arguments",
+                "Alias must be 48 characters or fewer without control characters.",
+            ));
         }
     }
     dev.alias = alias;
@@ -732,7 +945,9 @@ pub fn revoke_device(app: &AppHandle, state: &AppState, device_id: String) -> Ap
     dev.trust_basis = "Revoked by user".into();
     dev.online = false;
     dev.status = DeviceStatus::Offline;
-    dev.last_error = Some("Access revoked. All permissions were removed and active sessions were closed.".into());
+    dev.last_error = Some(
+        "Access revoked. All permissions were removed and active sessions were closed.".into(),
+    );
     dev.clipboard_sync = false;
     dev.auto_reconnect = false;
     link::revoke_peer(app, state, &device_id);
@@ -748,24 +963,48 @@ pub fn revoke_device(app: &AppHandle, state: &AppState, device_id: String) -> Ap
         let _ = crate::mirror::stop_mirror(app, state, &id, "device revoked");
     }
     save_and_emit(app, state, &dev)?;
-    state.audit(app, "security", "critical", "You", "Device revoked", &format!("All trust and permissions for {name} were revoked. Active sessions were closed."));
+    state.audit(
+        app,
+        "security",
+        "critical",
+        "You",
+        "Device revoked",
+        &format!("All trust and permissions for {name} were revoked. Active sessions were closed."),
+    );
     Ok(dev)
 }
 
 /// Restore trust for a revoked ADB device. Link devices must be re-paired instead.
-pub async fn restore_device(app: AppHandle, state: Arc<AppState>, device_id: String) -> AppResult<Vec<Device>> {
+pub async fn restore_device(
+    app: AppHandle,
+    state: Arc<AppState>,
+    device_id: String,
+) -> AppResult<Vec<Device>> {
     let mut dev = get(&state, &device_id)?;
     if dev.trust != TrustState::Revoked {
-        return Ok(load_all(&state.db)?);
+        return load_all(&state.db);
     }
     if dev.id.starts_with("link:") {
-        return Err(coded("invalid_arguments", "Revoked Link devices must be paired again from Connectivity."));
+        return Err(coded(
+            "invalid_arguments",
+            "Revoked Link devices must be paired again from Connectivity.",
+        ));
     }
     dev.trust = TrustState::Discovered;
     dev.trust_basis = "Trust restoration requested".into();
     dev.last_error = None;
     save_and_emit(&app, &state, &dev)?;
-    state.audit(&app, "security", "warning", "You", "Trust restored", &format!("Trust was restored for {}. No permissions were re-granted.", dev.display_name()));
+    state.audit(
+        &app,
+        "security",
+        "warning",
+        "You",
+        "Trust restored",
+        &format!(
+            "Trust was restored for {}. No permissions were re-granted.",
+            dev.display_name()
+        ),
+    );
     refresh_devices(app, state).await
 }
 
@@ -784,7 +1023,14 @@ pub fn remove_device(app: &AppHandle, state: &AppState, device_id: String) -> Ap
     }
     link::forget_peer(app, state, &device_id);
     state.db.delete_row("devices", &device_id)?;
-    state.audit(app, "devices", "info", "You", "Device removed", &format!("{name} was removed from the device list."));
+    state.audit(
+        app,
+        "devices",
+        "info",
+        "You",
+        "Device removed",
+        &format!("{name} was removed from the device list."),
+    );
     let _ = app.emit("device-removed", &device_id);
     Ok(())
 }
@@ -799,18 +1045,28 @@ pub fn battery_summary(battery: &BatteryInfo) -> String {
 
 #[allow(dead_code)]
 pub fn storage_summary(storage: &StorageInfo) -> String {
-    format!("{:.1} GB free of {:.1} GB", storage.available_bytes as f64 / 1e9, storage.total_bytes as f64 / 1e9)
+    format!(
+        "{:.1} GB free of {:.1} GB",
+        storage.available_bytes as f64 / 1e9,
+        storage.total_bytes as f64 / 1e9
+    )
 }
 
 #[allow(dead_code)]
 pub fn screen_summary(screen: &ScreenInfo) -> String {
-    format!("{}×{} @ {} dpi", screen.width, screen.height, screen.density_dpi)
+    format!(
+        "{}×{} @ {} dpi",
+        screen.width, screen.height, screen.density_dpi
+    )
 }
 
 #[allow(dead_code)]
 pub fn ensure_trusted(dev: &Device) -> Result<(), AppError> {
     if dev.trust != TrustState::Trusted {
-        return Err(coded("untrusted", "This device is not trusted. Authorize or pair it first."));
+        return Err(coded(
+            "untrusted",
+            "This device is not trusted. Authorize or pair it first.",
+        ));
     }
     Ok(())
 }
@@ -831,7 +1087,10 @@ mod security_tests {
             "localhost:5555",
             "pixel-8.local:5555",
         ] {
-            assert!(is_local_adb_host(ok), "expected local ADB host allowed: {ok}");
+            assert!(
+                is_local_adb_host(ok),
+                "expected local ADB host allowed: {ok}"
+            );
         }
         for blocked in [
             "8.8.8.8:5555",
@@ -840,7 +1099,10 @@ mod security_tests {
             "[2001:4860:4860::8888]:5555",
             "172.32.1.1:5555",
         ] {
-            assert!(!is_local_adb_host(blocked), "expected non-local ADB host blocked: {blocked}");
+            assert!(
+                !is_local_adb_host(blocked),
+                "expected non-local ADB host blocked: {blocked}"
+            );
         }
     }
 }

@@ -10,8 +10,20 @@ use thiserror::Error;
 pub const MAX_ACTIONS: usize = 20;
 pub const MAX_CONDITIONS: usize = 20;
 pub const ALLOWED_PAGES: [&str; 14] = [
-    "overview", "devices", "connectivity", "mirror", "multi", "tv", "files", "clipboard", "audio",
-    "recording", "automation", "developer", "security", "settings",
+    "overview",
+    "devices",
+    "connectivity",
+    "mirror",
+    "multi",
+    "tv",
+    "files",
+    "clipboard",
+    "audio",
+    "recording",
+    "automation",
+    "developer",
+    "security",
+    "settings",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -41,13 +53,21 @@ impl EventKind {
 pub enum Trigger {
     Manual,
     #[serde(rename_all = "camelCase")]
-    DeviceConnected { device_id: Option<String> },
+    DeviceConnected {
+        device_id: Option<String>,
+    },
     #[serde(rename_all = "camelCase")]
-    TrustedDeviceConnected { device_id: Option<String> },
+    TrustedDeviceConnected {
+        device_id: Option<String>,
+    },
     #[serde(rename_all = "camelCase")]
-    ClipboardReceived { device_id: Option<String> },
+    ClipboardReceived {
+        device_id: Option<String>,
+    },
     #[serde(rename_all = "camelCase")]
-    TransferCompleted { device_id: Option<String> },
+    TransferCompleted {
+        device_id: Option<String>,
+    },
 }
 
 impl Trigger {
@@ -67,7 +87,9 @@ impl Trigger {
             Trigger::DeviceConnected { device_id }
             | Trigger::TrustedDeviceConnected { device_id }
             | Trigger::ClipboardReceived { device_id }
-            | Trigger::TransferCompleted { device_id } => device_id.as_deref().filter(|s| !s.is_empty()),
+            | Trigger::TransferCompleted { device_id } => {
+                device_id.as_deref().filter(|s| !s.is_empty())
+            }
         }
     }
 }
@@ -79,9 +101,13 @@ pub enum Condition {
     DeviceOnline,
     DeviceAndroid,
     #[serde(rename_all = "camelCase")]
-    PermissionGranted { permission: Permission },
+    PermissionGranted {
+        permission: Permission,
+    },
     #[serde(rename_all = "camelCase")]
-    DeviceIsKind { kind: String },
+    DeviceIsKind {
+        kind: String,
+    },
 }
 
 impl Condition {
@@ -90,7 +116,9 @@ impl Condition {
             Condition::DeviceTrusted => "Device is trusted".into(),
             Condition::DeviceOnline => "Device is online".into(),
             Condition::DeviceAndroid => "Device is Android".into(),
-            Condition::PermissionGranted { permission } => format!("Permission granted: {}", permission.label()),
+            Condition::PermissionGranted { permission } => {
+                format!("Permission granted: {}", permission.label())
+            }
             Condition::DeviceIsKind { kind } => format!("Device kind is {kind}"),
         }
     }
@@ -102,13 +130,19 @@ pub enum Action {
     #[serde(rename_all = "camelCase")]
     OpenPage { page: String },
     #[serde(rename_all = "camelCase")]
-    ApplyProfile { profile_id: String, device_id: Option<String> },
+    ApplyProfile {
+        profile_id: String,
+        device_id: Option<String>,
+    },
     #[serde(rename_all = "camelCase")]
     EnableClipboardSync { device_id: Option<String> },
     #[serde(rename_all = "camelCase")]
     DisableClipboardSync { device_id: Option<String> },
     #[serde(rename_all = "camelCase")]
-    StartMirror { profile_id: Option<String>, device_id: Option<String> },
+    StartMirror {
+        profile_id: Option<String>,
+        device_id: Option<String>,
+    },
     #[serde(rename_all = "camelCase")]
     StopMirror { device_id: Option<String> },
     #[serde(rename_all = "camelCase")]
@@ -131,8 +165,11 @@ impl Action {
     /// Permission that must ALREADY be granted for this action to run. Automation never grants it.
     pub fn required_permission(&self) -> Option<Permission> {
         match self {
-            Action::OpenPage { .. } | Action::ApplyProfile { .. } | Action::DisableClipboardSync { .. }
-            | Action::StopMirror { .. } | Action::Notify { .. } => None,
+            Action::OpenPage { .. }
+            | Action::ApplyProfile { .. }
+            | Action::DisableClipboardSync { .. }
+            | Action::StopMirror { .. }
+            | Action::Notify { .. } => None,
             Action::EnableClipboardSync { .. } => Some(Permission::Clipboard),
             Action::StartMirror { .. } => Some(Permission::ScreenView),
         }
@@ -182,22 +219,39 @@ impl Workflow {
     pub fn validate(&self) -> Result<(), WorkflowError> {
         let name = self.name.trim();
         if name.is_empty() || name.chars().count() > 80 {
-            return Err(WorkflowError::Invalid("Workflow name must be 1–80 characters.".into()));
+            return Err(WorkflowError::Invalid(
+                "Workflow name must be 1–80 characters.".into(),
+            ));
         }
         if self.description.chars().count() > 400 {
-            return Err(WorkflowError::Invalid("Workflow description must be 400 characters or fewer.".into()));
+            return Err(WorkflowError::Invalid(
+                "Workflow description must be 400 characters or fewer.".into(),
+            ));
         }
         if self.conditions.len() > MAX_CONDITIONS {
-            return Err(WorkflowError::Invalid(format!("A workflow may have at most {MAX_CONDITIONS} conditions.")));
+            return Err(WorkflowError::Invalid(format!(
+                "A workflow may have at most {MAX_CONDITIONS} conditions."
+            )));
         }
         if self.actions.is_empty() || self.actions.len() > MAX_ACTIONS {
-            return Err(WorkflowError::Invalid(format!("A workflow needs between 1 and {MAX_ACTIONS} actions.")));
+            return Err(WorkflowError::Invalid(format!(
+                "A workflow needs between 1 and {MAX_ACTIONS} actions."
+            )));
         }
         for c in &self.conditions {
             if let Condition::DeviceIsKind { kind } = c {
-                let allowed = ["android_phone", "android_tablet", "android_tv", "windows_pc", "other_mirrora", "unknown"];
+                let allowed = [
+                    "android_phone",
+                    "android_tablet",
+                    "android_tv",
+                    "windows_pc",
+                    "other_mirrora",
+                    "unknown",
+                ];
                 if !allowed.contains(&kind.as_str()) {
-                    return Err(WorkflowError::Invalid(format!("Unknown device kind in condition: {kind}")));
+                    return Err(WorkflowError::Invalid(format!(
+                        "Unknown device kind in condition: {kind}"
+                    )));
                 }
             }
         }
@@ -205,23 +259,36 @@ impl Workflow {
             match a {
                 Action::OpenPage { page } => {
                     if !ALLOWED_PAGES.contains(&page.as_str()) {
-                        return Err(WorkflowError::Invalid(format!("Unknown page in Open Page action: {page}")));
+                        return Err(WorkflowError::Invalid(format!(
+                            "Unknown page in Open Page action: {page}"
+                        )));
                     }
                 }
                 Action::ApplyProfile { profile_id, .. } => {
                     if profile_id.trim().is_empty() || profile_id.chars().count() > 100 {
-                        return Err(WorkflowError::Invalid("Apply Profile needs a valid profile.".into()));
+                        return Err(WorkflowError::Invalid(
+                            "Apply Profile needs a valid profile.".into(),
+                        ));
                     }
                 }
-                Action::StartMirror { profile_id: Some(p), .. } if p.trim().is_empty() || p.chars().count() > 100 => {
-                    return Err(WorkflowError::Invalid("Start Mirror profile id is invalid.".into()));
+                Action::StartMirror {
+                    profile_id: Some(p),
+                    ..
+                } if p.trim().is_empty() || p.chars().count() > 100 => {
+                    return Err(WorkflowError::Invalid(
+                        "Start Mirror profile id is invalid.".into(),
+                    ));
                 }
                 Action::Notify { title, message } => {
                     if title.trim().is_empty() || title.chars().count() > 80 {
-                        return Err(WorkflowError::Invalid("Notification title must be 1–80 characters.".into()));
+                        return Err(WorkflowError::Invalid(
+                            "Notification title must be 1–80 characters.".into(),
+                        ));
                     }
                     if message.chars().count() > 300 {
-                        return Err(WorkflowError::Invalid("Notification message must be 300 characters or fewer.".into()));
+                        return Err(WorkflowError::Invalid(
+                            "Notification message must be 300 characters or fewer.".into(),
+                        ));
                     }
                 }
                 _ => {}
@@ -261,7 +328,10 @@ pub fn evaluate_conditions(conditions: &[Condition], ctx: &ConditionContext) -> 
             Condition::DeviceTrusted => ctx.device_trusted,
             Condition::DeviceOnline => ctx.device_online,
             Condition::DeviceAndroid => ctx.device_android,
-            Condition::PermissionGranted { permission } => ctx.active_permissions.iter().any(|p| p == permission.as_str()),
+            Condition::PermissionGranted { permission } => ctx
+                .active_permissions
+                .iter()
+                .any(|p| p == permission.as_str()),
             Condition::DeviceIsKind { kind } => ctx.device_kind.as_deref() == Some(kind.as_str()),
         };
         if !ok {
@@ -366,7 +436,10 @@ mod tests {
         let w = workflow();
         let json = serde_json::to_value(&w).unwrap();
         assert_eq!(json["trigger"]["type"], "trusted_device_connected");
-        assert!(json["trigger"].get("deviceId").is_some(), "variant fields are camelCase: {json}");
+        assert!(
+            json["trigger"].get("deviceId").is_some(),
+            "variant fields are camelCase: {json}"
+        );
         assert_eq!(json["conditions"][3]["type"], "permission_granted");
         assert_eq!(json["conditions"][3]["permission"], "screen_view");
         assert_eq!(json["actions"][0]["type"], "open_page");
@@ -378,14 +451,17 @@ mod tests {
     #[test]
     fn templates_are_valid() {
         for t in templates() {
-            t.validate().unwrap_or_else(|e| panic!("template {} invalid: {e}", t.name));
+            t.validate()
+                .unwrap_or_else(|e| panic!("template {} invalid: {e}", t.name));
         }
     }
 
     #[test]
     fn validation_rejects_unknown_pages_and_unsafe_ids() {
         let mut w = workflow();
-        w.actions = vec![Action::OpenPage { page: "../evil".into() }];
+        w.actions = vec![Action::OpenPage {
+            page: "../evil".into(),
+        }];
         assert!(w.validate().is_err());
         let mut w = workflow();
         w.name = "   ".into();
@@ -394,42 +470,111 @@ mod tests {
         w.actions.clear();
         assert!(w.validate().is_err());
         let mut w = workflow();
-        w.conditions.push(Condition::DeviceIsKind { kind: "toaster".into() });
+        w.conditions.push(Condition::DeviceIsKind {
+            kind: "toaster".into(),
+        });
         assert!(w.validate().is_err());
     }
 
     #[test]
     fn trigger_matching_respects_kind_and_device_filter() {
         let w = workflow();
-        assert!(w.trigger_matches(&WorkflowEvent { kind: EventKind::TrustedDeviceConnected, device_id: Some("adb:1".into()) }));
-        assert!(!w.trigger_matches(&WorkflowEvent { kind: EventKind::DeviceConnected, device_id: Some("adb:1".into()) }));
-        assert!(!w.trigger_matches(&WorkflowEvent { kind: EventKind::Manual, device_id: None }));
+        assert!(w.trigger_matches(&WorkflowEvent {
+            kind: EventKind::TrustedDeviceConnected,
+            device_id: Some("adb:1".into())
+        }));
+        assert!(!w.trigger_matches(&WorkflowEvent {
+            kind: EventKind::DeviceConnected,
+            device_id: Some("adb:1".into())
+        }));
+        assert!(!w.trigger_matches(&WorkflowEvent {
+            kind: EventKind::Manual,
+            device_id: None
+        }));
         let mut filtered = w.clone();
-        filtered.trigger = Trigger::TrustedDeviceConnected { device_id: Some("adb:1".into()) };
-        assert!(filtered.trigger_matches(&WorkflowEvent { kind: EventKind::TrustedDeviceConnected, device_id: Some("adb:1".into()) }));
-        assert!(!filtered.trigger_matches(&WorkflowEvent { kind: EventKind::TrustedDeviceConnected, device_id: Some("adb:2".into()) }));
-        assert!(!filtered.trigger_matches(&WorkflowEvent { kind: EventKind::TrustedDeviceConnected, device_id: None }));
+        filtered.trigger = Trigger::TrustedDeviceConnected {
+            device_id: Some("adb:1".into()),
+        };
+        assert!(filtered.trigger_matches(&WorkflowEvent {
+            kind: EventKind::TrustedDeviceConnected,
+            device_id: Some("adb:1".into())
+        }));
+        assert!(!filtered.trigger_matches(&WorkflowEvent {
+            kind: EventKind::TrustedDeviceConnected,
+            device_id: Some("adb:2".into())
+        }));
+        assert!(!filtered.trigger_matches(&WorkflowEvent {
+            kind: EventKind::TrustedDeviceConnected,
+            device_id: None
+        }));
     }
 
     #[test]
     fn conditions_evaluate_from_real_permissions_only() {
         let ctx = ConditionContext {
-            device_trusted: true, device_online: true, device_android: true,
-            device_kind: Some("android_phone".into()), active_permissions: vec!["screen_view".into()],
+            device_trusted: true,
+            device_online: true,
+            device_android: true,
+            device_kind: Some("android_phone".into()),
+            active_permissions: vec!["screen_view".into()],
         };
-        assert!(evaluate_conditions(&[Condition::DeviceTrusted, Condition::PermissionGranted { permission: Permission::ScreenView }], &ctx).is_ok());
-        let err = evaluate_conditions(&[Condition::PermissionGranted { permission: Permission::Clipboard }], &ctx).unwrap_err();
+        assert!(evaluate_conditions(
+            &[
+                Condition::DeviceTrusted,
+                Condition::PermissionGranted {
+                    permission: Permission::ScreenView
+                }
+            ],
+            &ctx
+        )
+        .is_ok());
+        let err = evaluate_conditions(
+            &[Condition::PermissionGranted {
+                permission: Permission::Clipboard,
+            }],
+            &ctx,
+        )
+        .unwrap_err();
         assert!(err.contains("Clipboard access"));
-        let untrusted = ConditionContext { device_trusted: false, ..ctx.clone() };
+        let untrusted = ConditionContext {
+            device_trusted: false,
+            ..ctx.clone()
+        };
         assert!(evaluate_conditions(&[Condition::DeviceTrusted], &untrusted).is_err());
     }
 
     #[test]
     fn actions_declare_required_permissions() {
-        assert_eq!(Action::EnableClipboardSync { device_id: None }.required_permission(), Some(Permission::Clipboard));
-        assert_eq!(Action::StartMirror { profile_id: None, device_id: None }.required_permission(), Some(Permission::ScreenView));
-        assert_eq!(Action::OpenPage { page: "overview".into() }.required_permission(), None);
-        assert_eq!(Action::StopMirror { device_id: None }.required_permission(), None);
-        assert_eq!(Action::Notify { title: "x".into(), message: "y".into() }.required_permission(), None);
+        assert_eq!(
+            Action::EnableClipboardSync { device_id: None }.required_permission(),
+            Some(Permission::Clipboard)
+        );
+        assert_eq!(
+            Action::StartMirror {
+                profile_id: None,
+                device_id: None
+            }
+            .required_permission(),
+            Some(Permission::ScreenView)
+        );
+        assert_eq!(
+            Action::OpenPage {
+                page: "overview".into()
+            }
+            .required_permission(),
+            None
+        );
+        assert_eq!(
+            Action::StopMirror { device_id: None }.required_permission(),
+            None
+        );
+        assert_eq!(
+            Action::Notify {
+                title: "x".into(),
+                message: "y".into()
+            }
+            .required_permission(),
+            None
+        );
     }
 }

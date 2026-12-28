@@ -20,6 +20,25 @@ const KEYRING_IDENTITY_USER: &str = "link-identity";
 const KEYRING_VAULT_USER: &str = "vault-key";
 const KEYRING_CLIPBOARD_USER: &str = "clipboard-db-key";
 
+pub fn credential_store_name() -> &'static str {
+    #[cfg(target_os = "windows")]
+    {
+        "Windows Credential Manager"
+    }
+    #[cfg(target_os = "linux")]
+    {
+        "Secret Service (Linux Keyring)"
+    }
+    #[cfg(target_os = "macos")]
+    {
+        "macOS Keychain"
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
+    {
+        "OS Credential Store"
+    }
+}
+
 #[derive(Default, Clone)]
 pub struct PrivacyState {
     pub locked: bool,
@@ -29,7 +48,7 @@ pub struct PrivacyState {
     pub lockout_until: Option<i64>,
 }
 
-/// JSON document stored in Windows Credential Manager. The private key never touches SQLite.
+/// JSON document stored in the OS credential store. The private key never touches SQLite.
 #[derive(Serialize, Deserialize)]
 struct StoredIdentity {
     key_der_hex: String,
@@ -66,7 +85,8 @@ impl AppState {
             .path()
             .app_data_dir()
             .map_err(|e| format!("Unable to resolve the application data directory: {e}"))?;
-        std::fs::create_dir_all(&data_dir).map_err(|e| format!("Unable to create {}: {e}", data_dir.display()))?;
+        std::fs::create_dir_all(&data_dir)
+            .map_err(|e| format!("Unable to create {}: {e}", data_dir.display()))?;
         let recordings_dir = data_dir.join("recordings");
         let _ = std::fs::create_dir_all(&recordings_dir);
 
@@ -84,12 +104,15 @@ impl AppState {
             .into_iter()
             .map(|p| p.id)
             .collect();
-        if let Ok(custom) = db.list_json::<mirrora_adb::scrcpy::ScrcpyProfile>("profiles", "updated_at DESC") {
+        if let Ok(custom) =
+            db.list_json::<mirrora_adb::scrcpy::ScrcpyProfile>("profiles", "updated_at DESC")
+        {
             valid_profile_ids.extend(custom.into_iter().map(|p| p.id));
         }
         let _ = settings.normalize(&valid_profile_ids, false);
 
-        let (identity, identity_error, identity_created_at) = load_identity(&db, &settings.device_name);
+        let (identity, identity_error, identity_created_at) =
+            load_identity(&db, &settings.device_name);
         let clipboard_key = match load_clipboard_key() {
             Ok(k) => {
                 db.set_encryption_key(k);
@@ -112,7 +135,10 @@ impl AppState {
         if let Ok(list) = db.list_json::<TransferRecord>("transfer_records", "updated_at DESC") {
             for mut rec in list {
                 // A transfer that was active or queued when the app last exited is no longer running.
-                if rec.status == "active" || rec.status == "queued" || rec.status == "paused" && !partial_exists(&rec) {
+                if rec.status == "active"
+                    || rec.status == "queued"
+                    || rec.status == "paused" && !partial_exists(&rec)
+                {
                     rec.status = "failed".into();
                     rec.error = Some("MIRRORA closed before this transfer finished. Resume it to continue from the last confirmed byte.".into());
                     rec.speed_bps = None;
@@ -156,7 +182,7 @@ impl AppState {
                 name: id.name.clone(),
                 fingerprint: mirrora_net::format_fingerprint(&id.fingerprint),
                 algorithm: "ECDSA P-256 · SHA-256 certificate fingerprint".into(),
-                storage: "Windows Credential Manager".into(),
+                storage: credential_store_name().into(),
                 created_at: self.identity_created_at,
             },
             None => IdentityInfo {
@@ -171,7 +197,15 @@ impl AppState {
     }
 
     /// Append an audit record, persist it and notify the UI.
-    pub fn audit(&self, app: &AppHandle, category: &str, severity: &str, actor: &str, action: &str, detail: &str) {
+    pub fn audit(
+        &self,
+        app: &AppHandle,
+        category: &str,
+        severity: &str,
+        actor: &str,
+        action: &str,
+        detail: &str,
+    ) {
         let entry = AuditEntry {
             id: new_id(),
             ts: now_ms(),
@@ -207,7 +241,10 @@ fn partial_exists(rec: &TransferRecord) -> bool {
         TransferDirection::Upload => true, // remote part cannot be checked synchronously; resume verifies it
         TransferDirection::Download => {
             let local = std::path::Path::new(&rec.local_path);
-            let name = local.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+            let name = local
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default();
             local
                 .parent()
                 .map(|p| p.join(format!(".{name}.mirrora-part")).exists())
@@ -224,42 +261,89 @@ fn load_identity(db: &Db, device_name: &str) -> (Option<DeviceIdentity>, Option<
         .and_then(|s| s.parse().ok())
         .unwrap_or_else(now_ms);
 
+    let store = credential_store_name();
     let entry = match keyring::Entry::new(KEYRING_SERVICE, KEYRING_IDENTITY_USER) {
         Ok(e) => e,
-        Err(e) => return (None, Some(format!("Windows Credential Manager is unavailable: {e}")), created_at),
+        Err(e) => {
+            return (
+                None,
+                Some(format!("{store} is unavailable: {e}")),
+                created_at,
+            )
+        }
     };
 
     let existing = match entry.get_password() {
         Ok(secret) => Some(secret),
         Err(keyring::Error::NoEntry) => None,
-        Err(e) => return (None, Some(format!("Unable to read the MIRRORA Link identity from Windows Credential Manager: {e}")), created_at),
+        Err(e) => {
+            return (
+                None,
+                Some(format!(
+                    "Unable to read the MIRRORA Link identity from {store}: {e}"
+                )),
+                created_at,
+            )
+        }
     };
 
-    let mut device_id = db.kv_get("identity_device_id").ok().flatten().filter(|s| !s.is_empty());
+    let mut device_id = db
+        .kv_get("identity_device_id")
+        .ok()
+        .flatten()
+        .filter(|s| !s.is_empty());
     if let Some(secret) = existing {
         let stored: StoredIdentity = match serde_json::from_str(&secret) {
             Ok(s) => s,
-            Err(e) => return (None, Some(format!("Stored identity is unreadable: {e}")), created_at),
+            Err(e) => {
+                return (
+                    None,
+                    Some(format!("Stored identity is unreadable: {e}")),
+                    created_at,
+                )
+            }
         };
         let key_der = match hex::decode(&stored.key_der_hex) {
             Ok(k) => k,
-            Err(_) => return (None, Some("Stored identity key is corrupt.".into()), created_at),
+            Err(_) => {
+                return (
+                    None,
+                    Some("Stored identity key is corrupt.".into()),
+                    created_at,
+                )
+            }
         };
         let cert_der = match hex::decode(&stored.cert_der_hex) {
             Ok(c) => c,
-            Err(_) => return (None, Some("Stored identity certificate is corrupt.".into()), created_at),
+            Err(_) => {
+                return (
+                    None,
+                    Some("Stored identity certificate is corrupt.".into()),
+                    created_at,
+                )
+            }
         };
         let id = device_id.take().unwrap_or_else(new_id);
         match DeviceIdentity::from_parts(&id, device_name, cert_der, key_der) {
             Ok(identity) => (Some(identity), None, created_at),
-            Err(e) => (None, Some(format!("Stored identity is invalid: {e}")), created_at),
+            Err(e) => (
+                None,
+                Some(format!("Stored identity is invalid: {e}")),
+                created_at,
+            ),
         }
     } else {
         // First launch: generate a fresh P-256 identity and protect it with the OS credential store.
         let id = device_id.take().unwrap_or_else(new_id);
         let identity = match DeviceIdentity::generate(&id, device_name) {
             Ok(i) => i,
-            Err(e) => return (None, Some(format!("Unable to generate a Link identity: {e}")), created_at),
+            Err(e) => {
+                return (
+                    None,
+                    Some(format!("Unable to generate a Link identity: {e}")),
+                    created_at,
+                )
+            }
         };
         let stored = StoredIdentity {
             key_der_hex: hex::encode(&identity.key_der),
@@ -267,10 +351,20 @@ fn load_identity(db: &Db, device_name: &str) -> (Option<DeviceIdentity>, Option<
         };
         let json = match serde_json::to_string(&stored) {
             Ok(j) => j,
-            Err(e) => return (None, Some(format!("Unable to encode identity: {e}")), created_at),
+            Err(e) => {
+                return (
+                    None,
+                    Some(format!("Unable to encode identity: {e}")),
+                    created_at,
+                )
+            }
         };
         if let Err(e) = entry.set_password(&json) {
-            return (None, Some(format!("Unable to store the Link identity in Windows Credential Manager: {e}")), created_at);
+            return (
+                None,
+                Some(format!("Unable to store the Link identity in {store}: {e}")),
+                created_at,
+            );
         }
         let _ = db.kv_set("identity_device_id", &id);
         let _ = db.kv_set("identity_created_at", &created_at.to_string());
@@ -283,15 +377,18 @@ pub fn load_vault_key() -> Result<[u8; 32], String> {
     let entry = keyring::Entry::new(KEYRING_SERVICE, KEYRING_VAULT_USER)
         .map_err(|e| format!("Secret store unavailable: {e}"))?;
     match entry.get_password() {
-        Ok(hex_key) => mirrora_transfer::vault::parse_key_hex(&hex_key).map_err(|_| "Stored vault key is corrupt.".to_string()),
+        Ok(hex_key) => mirrora_transfer::vault::parse_key_hex(&hex_key)
+            .map_err(|_| "Stored vault key is corrupt.".to_string()),
         Err(keyring::Error::NoEntry) => {
             let key = mirrora_transfer::vault::generate_key();
-            entry
-                .set_password(&hex::encode(key))
-                .map_err(|e| format!("Unable to store the vault key in the OS credential store: {e}"))?;
+            entry.set_password(&hex::encode(key)).map_err(|e| {
+                format!("Unable to store the vault key in the OS credential store: {e}")
+            })?;
             Ok(key)
         }
-        Err(e) => Err(format!("Unable to read the vault key from the OS credential store: {e}")),
+        Err(e) => Err(format!(
+            "Unable to read the vault key from the OS credential store: {e}"
+        )),
     }
 }
 
@@ -300,15 +397,18 @@ pub fn load_clipboard_key() -> Result<[u8; 32], String> {
     let entry = keyring::Entry::new(KEYRING_SERVICE, KEYRING_CLIPBOARD_USER)
         .map_err(|e| format!("Secret store unavailable: {e}"))?;
     match entry.get_password() {
-        Ok(hex_key) => mirrora_transfer::vault::parse_key_hex(&hex_key).map_err(|_| "Stored clipboard key is corrupt.".to_string()),
+        Ok(hex_key) => mirrora_transfer::vault::parse_key_hex(&hex_key)
+            .map_err(|_| "Stored clipboard key is corrupt.".to_string()),
         Err(keyring::Error::NoEntry) => {
             let key = mirrora_transfer::vault::generate_key();
-            entry
-                .set_password(&hex::encode(key))
-                .map_err(|e| format!("Unable to store the clipboard key in the OS credential store: {e}"))?;
+            entry.set_password(&hex::encode(key)).map_err(|e| {
+                format!("Unable to store the clipboard key in the OS credential store: {e}")
+            })?;
             Ok(key)
         }
-        Err(e) => Err(format!("Unable to read the clipboard key from the OS credential store: {e}")),
+        Err(e) => Err(format!(
+            "Unable to read the clipboard key from the OS credential store: {e}"
+        )),
     }
 }
 

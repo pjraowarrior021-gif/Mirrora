@@ -464,7 +464,7 @@ function EcosystemWidget() {
             </button>
           </div>
           <p className="mt-1 break-all font-mono text-[12px] leading-relaxed text-fg">
-            {identity?.fingerprint ?? "Identity is stored in Windows Credential Manager and is unavailable"}
+            {identity?.fingerprint ?? "Identity is stored in the OS credential store and is unavailable"}
           </p>
           <p className="mt-1 text-[11.5px] text-fg-muted">
             {identity ? `${identity.algorithm} · ${identity.storage}` : "No identity loaded"}

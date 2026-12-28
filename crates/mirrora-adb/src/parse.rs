@@ -38,7 +38,14 @@ fn parse_device_line(line: &str) -> Option<AdbEntry> {
             }
         }
     }
-    Some(AdbEntry { serial, state, model, product, device, transport_id })
+    Some(AdbEntry {
+        serial,
+        state,
+        model,
+        product,
+        device,
+        transport_id,
+    })
 }
 
 /// Parse one line of `adb track-devices` output (`<serial>\t<state>`).
@@ -93,7 +100,12 @@ pub fn parse_mdns_services(output: &str) -> Vec<MdnsService> {
             "unknown".to_string()
         };
         let connectable = service_type == "adb";
-        out.push(MdnsService { service_name, service_type, address: address.to_string(), connectable });
+        out.push(MdnsService {
+            service_name,
+            service_type,
+            address: address.to_string(),
+            connectable,
+        });
     }
     out.sort_by(|a, b| a.address.cmp(&b.address));
     out.dedup_by(|a, b| a.address == b.address && a.service_name == b.service_name);
@@ -103,10 +115,16 @@ pub fn parse_mdns_services(output: &str) -> Vec<MdnsService> {
 fn looks_like_host_port(value: &str) -> bool {
     if let Some(rest) = value.strip_prefix('[') {
         // [ipv6]:port
-        return rest.contains("]:") && rest.rsplit_once("]:").map(|(_, p)| p.parse::<u16>().is_ok()).unwrap_or(false);
+        return rest.contains("]:")
+            && rest
+                .rsplit_once("]:")
+                .map(|(_, p)| p.parse::<u16>().is_ok())
+                .unwrap_or(false);
     }
     match value.rsplit_once(':') {
-        Some((host, port)) => !host.is_empty() && !host.contains(':') && port.parse::<u16>().is_ok(),
+        Some((host, port)) => {
+            !host.is_empty() && !host.contains(':') && port.parse::<u16>().is_ok()
+        }
         None => false,
     }
 }
@@ -134,17 +152,19 @@ pub fn parse_battery(output: &str, now: i64) -> Option<mirrora_core::BatteryInfo
     let mut powered = false;
     for line in output.lines() {
         let line = line.trim();
-        let Some((key, value)) = line.split_once(':') else { continue };
+        let Some((key, value)) = line.split_once(':') else {
+            continue;
+        };
         let key = key.trim();
         let value = value.trim();
         match key {
             "level" => level = value.parse::<u8>().ok().map(|v| v.min(100)),
             "status" => status_code = value.parse::<u32>().ok(),
             "temperature" => temperature = value.parse::<f32>().ok().map(|t| t / 10.0),
-            "AC powered" | "USB powered" | "Wireless powered" | "Dock powered" => {
-                if value == "true" {
-                    powered = true;
-                }
+            "AC powered" | "USB powered" | "Wireless powered" | "Dock powered"
+                if value == "true" =>
+            {
+                powered = true;
             }
             _ => {}
         }
@@ -159,7 +179,12 @@ pub fn parse_battery(output: &str, now: i64) -> Option<mirrora_core::BatteryInfo
     .to_string();
     let charging = powered || matches!(status_code, Some(2) | Some(5));
     let _ = now; // timestamp reserved for future battery history; no synthetic trend is produced.
-    Some(mirrora_core::BatteryInfo { level, charging, status, temperature_c: temperature })
+    Some(mirrora_core::BatteryInfo {
+        level,
+        charging,
+        status,
+        temperature_c: temperature,
+    })
 }
 
 /// Parse `wm size` output, preferring the override size when present.
@@ -210,13 +235,18 @@ pub fn parse_df_kb(output: &str) -> Option<mirrora_core::StorageInfo> {
             continue;
         }
         // Filesystem, 1K-blocks, Used, Available, Use%, Mounted on
-        let (Some(blocks), Some(avail)) = (cols[1].parse::<u64>().ok(), cols[3].parse::<u64>().ok()) else {
+        let (Some(blocks), Some(avail)) =
+            (cols[1].parse::<u64>().ok(), cols[3].parse::<u64>().ok())
+        else {
             continue;
         };
         if blocks == 0 {
             continue;
         }
-        return Some(mirrora_core::StorageInfo { total_bytes: blocks * 1024, available_bytes: avail.min(blocks) * 1024 });
+        return Some(mirrora_core::StorageInfo {
+            total_bytes: blocks * 1024,
+            available_bytes: avail.min(blocks) * 1024,
+        });
     }
     None
 }
@@ -226,7 +256,9 @@ pub fn parse_remote_list(output: &str) -> Vec<RemoteEntry> {
     let mut entries = Vec::new();
     for line in output.lines() {
         let mut parts = line.splitn(4, '|');
-        let (Some(kind), Some(size), Some(modified), Some(name)) = (parts.next(), parts.next(), parts.next(), parts.next()) else {
+        let (Some(kind), Some(size), Some(modified), Some(name)) =
+            (parts.next(), parts.next(), parts.next(), parts.next())
+        else {
             continue;
         };
         let name = name.trim_end_matches('\r');
@@ -248,7 +280,11 @@ pub fn parse_remote_list(output: &str) -> Vec<RemoteEntry> {
             modified_epoch_s: modified.parse::<i64>().ok(),
         });
     }
-    entries.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+    entries.sort_by(|a, b| {
+        b.is_dir
+            .cmp(&a.is_dir)
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
     entries
 }
 
@@ -257,7 +293,9 @@ pub fn parse_packages(output: &str, is_system: bool) -> Vec<AppInfo> {
     let mut apps = Vec::new();
     for line in output.lines() {
         let line = line.trim();
-        let Some(rest) = line.strip_prefix("package:") else { continue };
+        let Some(rest) = line.strip_prefix("package:") else {
+            continue;
+        };
         let (apk_path, package) = match rest.rsplit_once('=') {
             Some((path, pkg)) => (Some(path.to_string()), pkg.to_string()),
             None => (None, rest.to_string()),
@@ -265,7 +303,11 @@ pub fn parse_packages(output: &str, is_system: bool) -> Vec<AppInfo> {
         if package.is_empty() {
             continue;
         }
-        apps.push(AppInfo { package, apk_path, is_system });
+        apps.push(AppInfo {
+            package,
+            apk_path,
+            is_system,
+        });
     }
     apps.sort_by(|a, b| a.package.cmp(&b.package));
     apps.dedup_by(|a, b| a.package == b.package);
@@ -287,7 +329,10 @@ pub fn shell_quote(value: &str) -> String {
     if value.is_empty() {
         return "''".to_string();
     }
-    if value.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-./:@%+=,".contains(&b)) {
+    if value
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b"_-./:@%+=,".contains(&b))
+    {
         return value.to_string();
     }
     format!("'{}'", value.replace('\'', "'\\''"))
@@ -321,7 +366,10 @@ mod tests {
 
     #[test]
     fn ignores_daemon_and_header_lines_in_track() {
-        assert_eq!(parse_track_line("R58M123\tdevice"), Some(("R58M123".into(), "device".into())));
+        assert_eq!(
+            parse_track_line("R58M123\tdevice"),
+            Some(("R58M123".into(), "device".into()))
+        );
         assert_eq!(parse_track_line("List of devices attached"), None);
         assert_eq!(parse_track_line(""), None);
     }
@@ -341,8 +389,14 @@ mod tests {
     #[test]
     fn parses_getprop_and_classifies() {
         let props = parse_getprop("[ro.product.model]: [Pixel 8]\n[ro.build.version.release]: [15]\n[ro.build.version.sdk]: [35]\n[ro.product.cpu.abi]: [arm64-v8a]\n[ro.build.characteristics]: [nosdcard]\n");
-        assert_eq!(props.get("ro.product.model").map(String::as_str), Some("Pixel 8"));
-        assert_eq!(props.get("ro.build.version.sdk").map(String::as_str), Some("35"));
+        assert_eq!(
+            props.get("ro.product.model").map(String::as_str),
+            Some("Pixel 8")
+        );
+        assert_eq!(
+            props.get("ro.build.version.sdk").map(String::as_str),
+            Some("35")
+        );
     }
 
     #[test]
@@ -357,9 +411,18 @@ mod tests {
 
     #[test]
     fn parses_wm_size_and_density_with_override() {
-        assert_eq!(parse_wm_size("Physical size: 1080x2400\nOverride size: 720x1600\n"), Some((720, 1600)));
-        assert_eq!(parse_wm_size("Physical size: 1440x3120\n"), Some((1440, 3120)));
-        assert_eq!(parse_wm_density("Physical density: 420\nOverride density: 320\n"), Some(320));
+        assert_eq!(
+            parse_wm_size("Physical size: 1080x2400\nOverride size: 720x1600\n"),
+            Some((720, 1600))
+        );
+        assert_eq!(
+            parse_wm_size("Physical size: 1440x3120\n"),
+            Some((1440, 3120))
+        );
+        assert_eq!(
+            parse_wm_density("Physical density: 420\nOverride density: 320\n"),
+            Some(320)
+        );
         assert_eq!(parse_wm_size("garbage"), None);
     }
 
@@ -394,9 +457,15 @@ mod tests {
         let apps = parse_packages("package:/data/app/~~abc/com.example.app-xyz/base.apk=com.example.app\npackage:/system/app/Foo/Foo.apk=com.foo\n", false);
         assert_eq!(apps.len(), 2);
         assert_eq!(apps[0].package, "com.example.app");
-        assert_eq!(apps[0].apk_path.as_deref(), Some("/data/app/~~abc/com.example.app-xyz/base.apk"));
+        assert_eq!(
+            apps[0].apk_path.as_deref(),
+            Some("/data/app/~~abc/com.example.app-xyz/base.apk")
+        );
         let digest = "a".repeat(64);
-        assert_eq!(parse_sha256sum(&format!("{digest}  /sdcard/a.txt\n")), Some(digest));
+        assert_eq!(
+            parse_sha256sum(&format!("{digest}  /sdcard/a.txt\n")),
+            Some(digest)
+        );
         assert_eq!(parse_sha256sum("sha256sum: not found"), None);
         assert_eq!(parse_sha256sum("xyz  file"), None);
     }
@@ -404,7 +473,10 @@ mod tests {
     #[test]
     fn shell_quote_handles_apostrophes_and_spaces() {
         assert_eq!(shell_quote("/sdcard/Download"), "/sdcard/Download");
-        assert_eq!(shell_quote("/sdcard/My Files/a.txt"), "'/sdcard/My Files/a.txt'");
+        assert_eq!(
+            shell_quote("/sdcard/My Files/a.txt"),
+            "'/sdcard/My Files/a.txt'"
+        );
         assert_eq!(shell_quote("it's"), "'it'\\''s'");
         assert_eq!(shell_quote(""), "''");
         assert_eq!(remote_join("/sdcard", "a.txt"), "/sdcard/a.txt");

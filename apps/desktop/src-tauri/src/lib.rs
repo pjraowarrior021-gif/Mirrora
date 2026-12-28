@@ -2,7 +2,7 @@
 //!
 //! Security posture:
 //! - The MIRRORA Link listener is never started automatically.
-//! - OS credential storage (Windows Credential Manager) holds the Link private key and vault key.
+//! - OS credential storage holds the Link private key, DB key, and vault key.
 //! - ADB, files, mirroring and developer actions all re-check explicit per-device permissions.
 //! - Emergency Privacy Lock stops mirrors, transfers, Link sessions and clipboard exchange at once.
 
@@ -16,6 +16,7 @@ pub mod error;
 pub mod files;
 pub mod link;
 pub mod mirror;
+pub mod remote;
 pub mod security;
 pub mod settings;
 pub mod state;
@@ -105,7 +106,11 @@ pub fn run() {
                 &format!(
                     "MIRRORA {} opened. Link listener is off by default. Identity: {}. ADB: {}.",
                     mirrora_core::APP_VERSION,
-                    if state.identity.is_some() { "ready (Windows Credential Manager)" } else { "unavailable" },
+                    if state.identity.is_some() {
+                        format!("ready ({})", crate::state::credential_store_name())
+                    } else {
+                        "unavailable".into()
+                    },
                     state.adb.binary().display()
                 ),
             );

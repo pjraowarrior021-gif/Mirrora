@@ -8,7 +8,6 @@ description = "Workflow model, validation, templates and condition evaluation fo
 [dependencies]
 mirrora-core = { path = "../mirrora-core" }
 serde.workspace = true
-serde_json.workspace = true
 thiserror.workspace = true
 chrono.workspace = true
 

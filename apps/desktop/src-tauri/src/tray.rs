@@ -50,7 +50,13 @@ pub fn quit(app: &AppHandle) {
 
 pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     let show_item = MenuItem::with_id(app, "tray-show", "Show MIRRORA", true, None::<&str>)?;
-    let lock_item = MenuItem::with_id(app, "tray-privacy-lock", "Engage Emergency Privacy Lock", true, None::<&str>)?;
+    let lock_item = MenuItem::with_id(
+        app,
+        "tray-privacy-lock",
+        "Engage Emergency Privacy Lock",
+        true,
+        None::<&str>,
+    )?;
     let separator = PredefinedMenuItem::separator(app)?;
     let quit_item = MenuItem::with_id(app, "tray-quit", "Quit MIRRORA", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show_item, &lock_item, &separator, &quit_item])?;
@@ -71,7 +77,12 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
                 toggle_main_window(tray.app_handle());
             }
         });

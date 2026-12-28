@@ -2339,7 +2339,6 @@ version = "0.1.0"
 dependencies = [
  "mirrora-core",
  "serde",
- "serde_json",
  "thiserror 2.0.24",
  "tokio",
 ]
@@ -2361,8 +2360,6 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "serde",
- "serde_json",
- "thiserror 2.0.24",
  "uuid",
 ]
 

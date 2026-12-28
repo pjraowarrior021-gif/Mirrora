@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "vectors": [
+    {
+      "name": "legacy_hello_without_capabilities",
+      "json": "{\"type\":\"hello\",\"device_id\":\"pc-legacy\",\"name\":\"Legacy PC\",\"platform\":\"windows\",\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"protocol\":1}",
+      "expected_type": "hello",
+      "expected_capabilities": ["clipboard"]
+    },
+    {
+      "name": "hello_with_capabilities",
+      "json": "{\"type\":\"hello\",\"device_id\":\"pc-new\",\"name\":\"Studio PC\",\"platform\":\"linux\",\"fingerprint\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"protocol\":1,\"capabilities\":[\"clipboard\",\"file_transfer\",\"notifications\",\"remote_control\"]}",
+      "expected_type": "hello",
+      "expected_capabilities": ["clipboard", "file_transfer", "notifications", "remote_control"]
+    },
+    {
+      "name": "file_offer",
+      "json": "{\"type\":\"file_offer\",\"id\":\"tr-1\",\"name\":\"photo.jpg\",\"size\":2048,\"mime\":\"image/jpeg\",\"sha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"chunk_size\":65536}",
+      "expected_type": "file_offer"
+    },
+    {
+      "name": "notification_redacted",
+      "json": "{\"type\":\"notification\",\"id\":\"n-1\",\"package_name\":\"com.example.chat\",\"app_name\":\"Chat\",\"title\":\"Message\",\"text\":\"\",\"timestamp\":1760000000000,\"redacted\":true}",
+      "expected_type": "notification"
+    },
+    {
+      "name": "remote_key_play_pause",
+      "json": "{\"type\":\"remote_key\",\"action\":\"play_pause\"}",
+      "expected_type": "remote_key"
+    },
+    {
+      "name": "device_status",
+      "json": "{\"type\":\"device_status\",\"battery_pct\":84,\"charging\":true,\"platform\":\"android\",\"app_version\":\"0.4.0\"}",
+      "expected_type": "device_status"
+    },
+    {
+      "name": "panic_lock",
+      "json": "{\"type\":\"panic_lock\",\"reason\":\"Lost device\"}",
+      "expected_type": "panic_lock"
+    }
+  ],
+  "filename_sanitization": [
+    { "input": "../../etc/passwd", "expected": "passwd" },
+    { "input": "C:\\Windows\\System32\\cmd.exe", "expected": "cmd.exe" },
+    { "input": "CON.txt", "expected": "_CON.txt" },
+    { "input": "report:2026?.pdf", "expected": "report2026.pdf" },
+    { "input": "..", "expected": null },
+    { "input": "   ", "expected": null }
+  ]
+}

@@ -13,8 +13,6 @@ members = [
 version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
-authors = ["MIRRORA Contributors"]
-repository = "https://github.com/pjraowarrior021-gif/mirrora"
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }

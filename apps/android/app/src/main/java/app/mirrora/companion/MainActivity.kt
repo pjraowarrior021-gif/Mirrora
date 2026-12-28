@@ -36,6 +36,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.widget.TextViewCompat
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.text.SimpleDateFormat
@@ -187,7 +188,9 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
         applySavedTheme(recreateIfNeeded = false)
 
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
+        applySystemBarInsets()
 
         identity = MirroraKeyStore.getOrCreateIdentity()
         localDeviceId = store.getOrCreateDeviceId()
@@ -340,8 +343,8 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
         navSecurityBtn.setOnClickListener { selectTab("security") }
 
         // Header
-        findViewById<Button>(R.id.headerScanBtn).setOnClickListener { launchQrScanner() }
-        findViewById<Button>(R.id.headerLockBtn).setOnClickListener { lockApp() }
+        findViewById<View>(R.id.headerScanBtn).setOnClickListener { launchQrScanner() }
+        findViewById<View>(R.id.headerLockBtn).setOnClickListener { lockApp() }
 
         // Security sub-switcher
         subSecurityBtn.setOnClickListener { selectSecuritySub("security") }
@@ -591,7 +594,10 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
         for ((id, btn) in navs) {
             val active = id == tab
             btn.setBackgroundResource(if (active) R.drawable.bg_btn_secondary else android.R.color.transparent)
-            btn.setTextColor(ContextCompat.getColor(this, if (active) R.color.fg else R.color.fg_muted))
+            val color = ContextCompat.getColor(this, if (active) R.color.fg else R.color.fg_muted)
+            val iconColor = ContextCompat.getColor(this, if (active) R.color.primary_strong else R.color.fg_muted)
+            btn.setTextColor(color)
+            TextViewCompat.setCompoundDrawableTintList(btn, android.content.res.ColorStateList.valueOf(iconColor))
             btn.typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         }
     }
@@ -1382,8 +1388,46 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
             BatteryManager.BATTERY_STATUS_FULL -> "full"
             else -> "battery"
         }
-        val temp = if (tempTenths > 0) " · ${tempTenths / 10}C" else ""
+        val temp = if (tempTenths > 0) " · ${tempTenths / 10}°C" else ""
         return "$pct ($state)$temp"
+    }
+
+    private fun applySystemBarInsets() {
+        val root = findViewById<View>(R.id.rootContent)
+        val header = findViewById<View>(R.id.headerBar)
+        val bottomNav = findViewById<View>(R.id.bottomNavBar)
+        val lockOverlay = findViewById<View>(R.id.privacyLockOverlay)
+
+        val hLeft = header.paddingLeft
+        val hTop = header.paddingTop
+        val hRight = header.paddingRight
+        val hBottom = header.paddingBottom
+
+        val bLeft = bottomNav.paddingLeft
+        val bTop = bottomNav.paddingTop
+        val bRight = bottomNav.paddingRight
+        val bBottom = bottomNav.paddingBottom
+
+        val lLeft = lockOverlay.paddingLeft
+        val lTop = lockOverlay.paddingTop
+        val lRight = lockOverlay.paddingRight
+        val lBottom = lockOverlay.paddingBottom
+
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+            )
+            header.setPadding(hLeft + bars.left, hTop + bars.top, hRight + bars.right, hBottom)
+            bottomNav.setPadding(bLeft + bars.left, bTop, bRight + bars.right, bBottom + bars.bottom)
+            lockOverlay.setPadding(
+                lLeft + bars.left,
+                lTop + bars.top,
+                lRight + bars.right,
+                lBottom + bars.bottom,
+            )
+            insets
+        }
+        ViewCompat.requestApplyInsets(root)
     }
 
     private fun readStorageLine(): String {

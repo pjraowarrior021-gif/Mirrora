@@ -12,13 +12,22 @@ pub struct AppError {
 
 impl AppError {
     pub fn new(code: &str, message: impl Into<String>) -> Self {
-        Self { code: code.to_string(), message: message.into() }
+        Self {
+            code: code.to_string(),
+            message: message.into(),
+        }
     }
 
     pub fn coded(raw: String) -> Self {
         match raw.split_once("::") {
-            Some((code, msg)) => Self { code: code.to_string(), message: msg.to_string() },
-            None => Self { code: "error".to_string(), message: raw },
+            Some((code, msg)) => Self {
+                code: code.to_string(),
+                message: msg.to_string(),
+            },
+            None => Self {
+                code: "error".to_string(),
+                message: raw,
+            },
         }
     }
 
@@ -95,7 +104,9 @@ pub fn from_transfer(e: mirrora_transfer::TransferError) -> AppError {
     match e {
         TransferError::DestinationExists(m) => AppError::new("conflict", m),
         TransferError::InvalidSpec(m) => AppError::new("invalid_arguments", m),
-        TransferError::AlreadyActive => AppError::new("already_active", "This transfer is already active."),
+        TransferError::AlreadyActive => {
+            AppError::new("already_active", "This transfer is already active.")
+        }
         TransferError::Device(m) => AppError::new("device_error", m),
         TransferError::Protocol(m) => AppError::new("transfer_failed", m),
         TransferError::Io(m) => AppError::new("io", m),

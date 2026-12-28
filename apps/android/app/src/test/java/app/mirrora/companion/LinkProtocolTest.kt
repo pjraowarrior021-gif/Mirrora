@@ -263,4 +263,50 @@ class LinkProtocolTest {
             exec.awaitTermination(1, TimeUnit.SECONDS)
         }
     }
+
+    @Test
+    fun sharedProtocolVectorsAndCapabilityNegotiation() {
+        val candidates = listOf(
+            java.io.File("../../crates/mirrora-net/tests/protocol_vectors.json"),
+            java.io.File("../../../crates/mirrora-net/tests/protocol_vectors.json"),
+        )
+        val vectorFile = candidates.firstOrNull { it.isFile }
+        assertNotNull("protocol_vectors.json should exist", vectorFile)
+        val root = JSONObject(vectorFile!!.readText(Charsets.UTF_8))
+
+        val vectors = root.getJSONArray("vectors")
+        for (i in 0 until vectors.length()) {
+            val v = vectors.getJSONObject(i)
+            val name = v.getString("name")
+            val json = JSONObject(v.getString("json"))
+            val parsed = LinkProtocol.parseIncomingMessage(json)
+            assertFalse("Vector $name parsed as Unknown", parsed is LinkProtocol.IncomingMessage.Unknown)
+            if (v.has("expected_capabilities")) {
+                val arr = v.getJSONArray("expected_capabilities")
+                val expected = (0 until arr.length()).map { arr.getString(it) }
+                parsed as LinkProtocol.IncomingMessage.Hello
+                assertEquals(name, expected, parsed.capabilities)
+            }
+        }
+
+        val filenames = root.getJSONArray("filename_sanitization")
+        for (i in 0 until filenames.length()) {
+            val c = filenames.getJSONObject(i)
+            val input = c.getString("input")
+            val expected = if (c.isNull("expected")) null else c.getString("expected")
+            assertEquals("filename $input", expected, LinkProtocol.sanitizeTransferFilename(input))
+        }
+
+        assertEquals(
+            listOf("clipboard"),
+            LinkProtocol.negotiateCapabilities(LinkProtocol.ANDROID_CAPABILITIES, emptyList()),
+        )
+        assertEquals(
+            listOf("clipboard", "file_transfer"),
+            LinkProtocol.negotiateCapabilities(
+                LinkProtocol.ANDROID_CAPABILITIES,
+                listOf("clipboard", "file_transfer", "unknown_future"),
+            ),
+        )
+    }
 }

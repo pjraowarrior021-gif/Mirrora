@@ -1,0 +1,26 @@
+{
+  "updatedAt": "2026-12-28",
+  "checks": [
+    { "id": "m1-cargo-fmt", "milestone": "M1", "title": "cargo fmt --check passes", "status": "passing" },
+    { "id": "m1-cargo-clippy", "milestone": "M1", "title": "cargo clippy --workspace -- -D warnings passes", "status": "passing" },
+    { "id": "m1-cargo-test", "milestone": "M1", "title": "cargo test --workspace passes", "status": "passing" },
+    { "id": "m1-frontend-typecheck", "milestone": "M1", "title": "apps/desktop npm run typecheck passes", "status": "passing" },
+    { "id": "m1-frontend-test", "milestone": "M1", "title": "apps/desktop npm test passes", "status": "passing" },
+    { "id": "m1-frontend-build-clean", "milestone": "M1", "title": "apps/desktop npm run build passes with zero warnings", "status": "passing" },
+    { "id": "m1-os-credential-store-names", "milestone": "M1", "title": "Actual OS credential store named per platform across Rust & UI", "status": "passing" },
+    { "id": "m1-release-yml", "milestone": "M1", "title": "release.yml release notes match apps and derive versions", "status": "passing" },
+    { "id": "m1-ci-yml", "milestone": "M1", "title": "PR CI workflow runs Rust, frontend, Android, and Linux jobs", "status": "passing" },
+    { "id": "m1-audit-md", "milestone": "M1", "title": "docs/AUDIT.md documents reviewed findings and fixes", "status": "passing" },
+    { "id": "m2-capabilities", "milestone": "M2", "title": "Link capability negotiation preserves v1 backward compatibility", "status": "passing" },
+    { "id": "m2-permissions", "milestone": "M2", "title": "Per-device permissions enforced on receiver, default off, revocable, audited", "status": "passing" },
+    { "id": "m2-shared-vectors", "milestone": "M2", "title": "Shared Rust/Kotlin wire-protocol test vectors pass", "status": "passing" },
+    { "id": "m3-link-file-transfer", "milestone": "M3", "title": "Chunked file transfer over Link with SHA-256, resume, cancel, traversal protection", "status": "passing" },
+    { "id": "m4-share-shortcuts", "milestone": "M4", "title": "Android share target, QS clipboard tile, opt-in photo drop", "status": "unverified" },
+    { "id": "m5-notifications", "milestone": "M5", "title": "Phone notifications mirrored to PC with allow list, Privacy Lock hide, no content logs", "status": "unverified" },
+    { "id": "m6-remote-control", "milestone": "M6", "title": "Phone controls PC via fixed allow list with visible banner and one-click stop", "status": "passing" },
+    { "id": "m7-parity-extras", "milestone": "M7", "title": "Android incoming pairing, Vault v2 cross-platform, ring/battery/panic-lock", "status": "unverified" },
+    { "id": "m8-mirror-controller", "milestone": "M8", "title": "Android scrcpy controller prototype and feature set", "status": "not_started" },
+    { "id": "m9-polish-release", "milestone": "M9", "title": "Responsive layouts, updated docs/README/site, final review", "status": "unverified" },
+    { "id": "android-local-gradle", "milestone": "M1", "title": "Local Android gradle test lint assembleDebug", "status": "unverified" }
+  ]
+}
