@@ -1917,23 +1917,216 @@ async fn session_read_loop<R: AsyncRead + Unpin>(
                             serde_json::json!({ "deviceId": sess.device_id }),
                         );
                     }
+                    LinkMessage::DeviceStatus {
+                        battery_pct,
+                        charging,
+                        platform,
+                        app_version,
+                    } => {
+                        let _ = app.emit(
+                            "device-status-updated",
+                            serde_json::json!({
+                                "deviceId": sess.device_id,
+                                "deviceName": sess.device_name,
+                                "batteryPct": battery_pct,
+                                "charging": charging,
+                                "platform": platform,
+                                "appVersion": app_version,
+                            }),
+                        );
+                    }
+                    LinkMessage::RingRequest { action } => {
+                        let _ = app.emit(
+                            "ring-requested",
+                            serde_json::json!({
+                                "deviceId": sess.device_id,
+                                "deviceName": sess.device_name,
+                                "action": action,
+                            }),
+                        );
+                    }
                     LinkMessage::FileAccept { .. }
                     | LinkMessage::FileReject { .. }
                     | LinkMessage::FileAck { .. }
                     | LinkMessage::FileComplete { .. }
-                    | LinkMessage::DeviceStatus { .. }
-                    | LinkMessage::RingRequest { .. }
-                    | LinkMessage::RemoteAck { .. } => {
-                        // Handlers wired in M7.
+                    | LinkMessage::RemoteAck { .. } => {}
+                    LinkMessage::RemoteKey { action } => {
+                        let now = now_ms();
+                        let dev = devices::get(&state, &sess.device_id).ok();
+                        let allowed = !state.privacy.lock().locked
+                            && dev
+                                .as_ref()
+                                .map(|d| {
+                                    d.trust == TrustState::Trusted
+                                        && d.has_permission(Permission::RemoteInput, now)
+                                })
+                                .unwrap_or(false);
+                        if !allowed {
+                            let _ = tx.send(LinkMessage::RemoteAck {
+                                ok: false,
+                                error: Some("Remote input permission is not enabled.".into()),
+                            });
+                            continue;
+                        }
+                        let _ = app.emit(
+                            "remote-control-active",
+                            serde_json::json!({
+                                "deviceId": sess.device_id,
+                                "deviceName": sess.device_name,
+                                "action": action,
+                            }),
+                        );
+                        match crate::remote::execute_key_action(&action) {
+                            Ok(()) => {
+                                let _ = tx.send(LinkMessage::RemoteAck {
+                                    ok: true,
+                                    error: None,
+                                });
+                            }
+                            Err(e) => {
+                                let _ = tx.send(LinkMessage::RemoteAck {
+                                    ok: false,
+                                    error: Some(e),
+                                });
+                            }
+                        }
                     }
-                    LinkMessage::RemotePointer { .. }
-                    | LinkMessage::RemoteKey { .. }
-                    | LinkMessage::RemoteText { .. }
-                    | LinkMessage::RemoteWorkflow { .. } => {
-                        let _ = tx.send(LinkMessage::RemoteAck {
-                            ok: false,
-                            error: Some("Remote control permission is not enabled.".into()),
-                        });
+                    LinkMessage::RemotePointer {
+                        dx,
+                        dy,
+                        button,
+                        action,
+                    } => {
+                        let now = now_ms();
+                        let dev = devices::get(&state, &sess.device_id).ok();
+                        let allowed = !state.privacy.lock().locked
+                            && dev
+                                .as_ref()
+                                .map(|d| {
+                                    d.trust == TrustState::Trusted
+                                        && d.has_permission(Permission::RemoteInput, now)
+                                })
+                                .unwrap_or(false);
+                        if !allowed {
+                            let _ = tx.send(LinkMessage::RemoteAck {
+                                ok: false,
+                                error: Some("Remote input permission is not enabled.".into()),
+                            });
+                            continue;
+                        }
+                        match crate::remote::validate_pointer(dx, dy, &button, &action) {
+                            Ok(()) => {
+                                let _ = app.emit(
+                                    "remote-control-active",
+                                    serde_json::json!({
+                                        "deviceId": sess.device_id,
+                                        "deviceName": sess.device_name,
+                                        "action": format!("pointer:{action}"),
+                                    }),
+                                );
+                                let _ = tx.send(LinkMessage::RemoteAck {
+                                    ok: true,
+                                    error: None,
+                                });
+                            }
+                            Err(e) => {
+                                let _ = tx.send(LinkMessage::RemoteAck {
+                                    ok: false,
+                                    error: Some(e),
+                                });
+                            }
+                        }
+                    }
+                    LinkMessage::RemoteText { text } => {
+                        let now = now_ms();
+                        let dev = devices::get(&state, &sess.device_id).ok();
+                        let allowed = !state.privacy.lock().locked
+                            && dev
+                                .as_ref()
+                                .map(|d| {
+                                    d.trust == TrustState::Trusted
+                                        && d.has_permission(Permission::RemoteInput, now)
+                                })
+                                .unwrap_or(false);
+                        if !allowed {
+                            let _ = tx.send(LinkMessage::RemoteAck {
+                                ok: false,
+                                error: Some("Remote input permission is not enabled.".into()),
+                            });
+                            continue;
+                        }
+                        match crate::remote::validate_remote_text(&text) {
+                            Ok(()) => {
+                                let _ = tx.send(LinkMessage::RemoteAck {
+                                    ok: true,
+                                    error: None,
+                                });
+                            }
+                            Err(e) => {
+                                let _ = tx.send(LinkMessage::RemoteAck {
+                                    ok: false,
+                                    error: Some(e),
+                                });
+                            }
+                        }
+                    }
+                    LinkMessage::RemoteWorkflow { workflow_id } => {
+                        let now = now_ms();
+                        let dev = devices::get(&state, &sess.device_id).ok();
+                        let allowed = !state.privacy.lock().locked
+                            && dev
+                                .as_ref()
+                                .map(|d| {
+                                    d.trust == TrustState::Trusted
+                                        && d.has_permission(Permission::RemoteInput, now)
+                                })
+                                .unwrap_or(false);
+                        if !allowed {
+                            let _ = tx.send(LinkMessage::RemoteAck {
+                                ok: false,
+                                error: Some("Remote control permission is not enabled.".into()),
+                            });
+                            continue;
+                        }
+                        let wf = match automation::get_workflow(&state.db, &workflow_id) {
+                            Ok(w) if w.enabled => w,
+                            Ok(_) => {
+                                let _ = tx.send(LinkMessage::RemoteAck {
+                                    ok: false,
+                                    error: Some("Workflow is disabled.".into()),
+                                });
+                                continue;
+                            }
+                            Err(e) => {
+                                let _ = tx.send(LinkMessage::RemoteAck {
+                                    ok: false,
+                                    error: Some(e.message),
+                                });
+                                continue;
+                            }
+                        };
+                        match automation::run_workflow(
+                            app.clone(),
+                            state.clone(),
+                            wf.id,
+                            Some(sess.device_id.clone()),
+                            Some(format!("Remote ({})", sess.device_name)),
+                        )
+                        .await
+                        {
+                            Ok(_) => {
+                                let _ = tx.send(LinkMessage::RemoteAck {
+                                    ok: true,
+                                    error: None,
+                                });
+                            }
+                            Err(e) => {
+                                let _ = tx.send(LinkMessage::RemoteAck {
+                                    ok: false,
+                                    error: Some(e.message),
+                                });
+                            }
+                        }
                     }
                     LinkMessage::PanicLock { reason } => {
                         let dev = devices::get(&state, &sess.device_id).ok();

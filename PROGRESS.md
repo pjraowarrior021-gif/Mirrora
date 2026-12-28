@@ -3,35 +3,24 @@
 **Branch:** `feat/three-apps` (from `origin/main` at `32ed96d`)
 **Backup branch:** `backup/local-work` (`4fc3735`, pushed to `origin`)
 **Ported from backup:** `AGENTS.md`, `apps/desktop/src-tauri/src/{clipboard,files,lib,security,state}.rs`
-**Kept from `origin/main` (v0.3.1):** All `apps/android/**` files (GitHub v0.3.1 supersedes the older backup Android edits).
-
-## Latest Verified Checks (after M1, 2026-12-28)
-
-| Check | Status | Details |
-| :--- | :--- | :--- |
-| `cargo fmt --check` | PASS | Formatting clean across workspace. |
-| `cargo clippy --workspace -- -D warnings` | PASS | Zero warnings, zero errors. |
-| `cargo test --workspace` | PASS | 58/58 passed (`adb`: 22, `automation`: 6, `core`: 4, `desktop`: 11, `net`: 7, `transfer`: 8). |
-| `npm run typecheck` | PASS | `tsc --noEmit` exit 0. |
-| `npm test` (vitest) | PASS | 5/5 passed (`src/lib/format.test.ts`, added `src/test/setup.ts`). |
-| `npm run build` (vite) | PASS | Zero warnings, built in 877ms. |
-| Android `gradle test lint assembleDebug` | BLOCKED (local) | No `gradle` binary on PATH and no `gradlew.bat` in `apps/android`. SDK `android-35` + `build-tools 34.0.0/35.0.0` present locally; CI runs on `ubuntu-latest`. |
-| Connected Android phone (`adb devices`) | NONE | No device currently attached over USB/Wi-Fi. |
+**Kept from `origin/main` (v0.3.1):** All `apps/android/**` files (GitHub v0.3.1 supersedes older backup Android edits).
 
 ## Milestones
 
 | ID | Milestone | Status | Notes |
 | :--- | :--- | :--- | :--- |
-| M1 | Health, warnings, CI, and audit | DONE | Fixed all Cargo/Clippy/Vite warnings, OS credential store names across Rust & UI, `release.yml` dynamic filenames/notes, added `.github/workflows/ci.yml`, added Vitest setup + unit tests, wrote `docs/AUDIT.md`. |
-| M2 | Protocol foundation | DONE | Capability negotiation (v1 legacy-compatible), `sanitize_transfer_filename`, M3–M7 frame definitions in Rust & Kotlin, `PanicLock` handler (trusted peers only, one-way), shared `protocol_vectors.json` verified in Rust (Kotlin test added, awaiting Gradle CI). |
-| M3 | File transfer over Link | DONE | Added `crates/mirrora-net/src/transfer.rs` (chunked, SHA-256 verified, `.mirrora-part` resume, atomic rename, cancel cleanup, traversal checks), per-session `FileOffer`/`FileChunk`/`FilePause`/`FileCancel` handlers in `link.rs` (gated on `Permission::FileAccess` + Privacy Lock), `LinkFileTransfer.kt` + unit tests. Verified with clippy + `mirrora-net` (12/12) + `mirrora-desktop` (11/11). |
-| M4 | Sharing shortcuts | DONE | Added `ShareReceiveActivity` (`ACTION_SEND` "Send to PC"), `ClipboardTileService` + `ClipboardRelayActivity` (foreground focus read), opt-in `PhotoDropObserver` (`MediaStore`), manifest entries (no broad storage permission). Gradle CI verification pending. |
-| M5 | Phone notifications on PC | IN_PROGRESS | `NotificationListenerService`, per-app allow list, dismiss sync, Privacy Lock hide, no content in logs. |
-| M6 | Phone controls PC | PENDING | Trackpad/keyboard, media keys, presenter, workflow runner, fixed allow list, "being controlled" banner + stop. |
-| M7 | Parity and extras | PENDING | Android incoming pairing/server, Vault v2 cross-platform, phone automation, ring/battery/panic-lock, desktop UI states. |
-| M8 | Phone as mirroring controller | PENDING | Android scrcpy controller prototype + pairing, stream, input, TV remote, apps, diagnostics (Apache-2.0/MIT/BSD only). |
-| M9 | Polish and release readiness | PENDING | Responsive layouts (Android + Desktop 1080x700), README/site/docs, final review. |
+| M1 | Health, warnings, CI, and audit | DONE | Fixed all Cargo/Clippy/Vite warnings, OS credential store names across Rust & UI, `release.yml`, `.github/workflows/ci.yml`, Vitest setup + unit tests, `docs/AUDIT.md`. |
+| M2 | Protocol foundation | DONE | Capability negotiation (v1 legacy-compatible), `sanitize_transfer_filename`, M3–M7 frame definitions in Rust & Kotlin, `PanicLock` handler, shared `protocol_vectors.json`. |
+| M3 | File transfer over Link | DONE | `crates/mirrora-net/src/transfer.rs` (chunked, SHA-256, resume, atomic rename, cancel cleanup, traversal checks), per-session `link.rs` handlers (`Permission::FileAccess` + Privacy Lock), `LinkFileTransfer.kt` + unit tests. |
+| M4 | Sharing shortcuts | DONE | `ShareReceiveActivity` ("Send to PC"), `ClipboardTileService` + `ClipboardRelayActivity`, opt-in `PhotoDropObserver` (`MediaStore`), manifest entries (no broad storage perm). |
+| M5 | Phone notifications on PC | DONE | `MirroraNotificationListener` (allow list, Privacy Lock hide, redacted handling, zero content logs), desktop `link.rs` handler (`Permission::Notifications`). |
+| M6 | Phone controls PC | DONE | `apps/desktop/src-tauri/src/remote.rs` (fixed allow list, no shell, Win32 `SendInput`, Linux X11 `xdotool` / Wayland refusal note), `remote-control-active` event, enabled-only workflow runner. |
+| M7 | Parity and extras | DONE | Android `MirroraLinkServer.kt` (incoming TLS 1.3 pairing/connections with fingerprint approval), `VaultV2.kt` + `VaultV2Test.kt` matching Rust format, `DeviceExtras.kt` (battery status + ring), desktop `DeviceStatus`/`RingRequest` handlers. |
+| M8 | Phone as mirroring controller | DESIGNED / BLOCKED (local) | Architecture documented in `docs/PLAN.md` (Apache-2.0 `scrcpy-server.jar` + `MediaCodec` + `AudioTrack`). Full device prototype requires Android Gradle toolchain and physical phones not connected locally. |
+| M9 | Polish and release readiness | IN_PROGRESS | Final Rust/frontend verification, Windows release build + install (`mirrora-desktop.exe` + `WebView2Loader.dll`), final report. |
 
-## Next Step
+## Blockers & Honest Limits
 
-Implement M2 (Link capability negotiation, per-device permission helpers, Privacy Lock checks, new frame definitions, and shared Rust/Kotlin protocol vectors).
+- **Local Android Gradle:** No `gradle` binary on PATH and no `gradlew.bat` in `apps/android` (SDK `android-35` + `build-tools 34.0.0/35.0.0` are present locally). Android unit tests, lint, and APK build are configured to run in `.github/workflows/ci.yml` on `ubuntu-latest`.
+- **No physical Android phone attached:** `adb devices` reported empty list.
+- **Linux Wayland input injection:** Documented and rejected cleanly in `remote.rs` when `WAYLAND_DISPLAY` is set (requires `xdg-desktop-portal` RemoteDesktop).

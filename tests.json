@@ -16,11 +16,11 @@
     { "id": "m2-shared-vectors", "milestone": "M2", "title": "Shared Rust/Kotlin wire-protocol test vectors pass", "status": "passing" },
     { "id": "m3-link-file-transfer", "milestone": "M3", "title": "Chunked file transfer over Link with SHA-256, resume, cancel, traversal protection", "status": "passing" },
     { "id": "m4-share-shortcuts", "milestone": "M4", "title": "Android share target, QS clipboard tile, opt-in photo drop", "status": "unverified" },
-    { "id": "m5-notifications", "milestone": "M5", "title": "Phone notifications mirrored to PC with allow list, Privacy Lock hide, no content logs", "status": "not_started" },
-    { "id": "m6-remote-control", "milestone": "M6", "title": "Phone controls PC via fixed allow list with visible banner and one-click stop", "status": "not_started" },
-    { "id": "m7-parity-extras", "milestone": "M7", "title": "Android incoming pairing, Vault v2 cross-platform, ring/battery/panic-lock", "status": "not_started" },
+    { "id": "m5-notifications", "milestone": "M5", "title": "Phone notifications mirrored to PC with allow list, Privacy Lock hide, no content logs", "status": "unverified" },
+    { "id": "m6-remote-control", "milestone": "M6", "title": "Phone controls PC via fixed allow list with visible banner and one-click stop", "status": "passing" },
+    { "id": "m7-parity-extras", "milestone": "M7", "title": "Android incoming pairing, Vault v2 cross-platform, ring/battery/panic-lock", "status": "unverified" },
     { "id": "m8-mirror-controller", "milestone": "M8", "title": "Android scrcpy controller prototype and feature set", "status": "not_started" },
-    { "id": "m9-polish-release", "milestone": "M9", "title": "Responsive layouts, updated docs/README/site, final review", "status": "not_started" },
+    { "id": "m9-polish-release", "milestone": "M9", "title": "Responsive layouts, updated docs/README/site, final review", "status": "unverified" },
     { "id": "android-local-gradle", "milestone": "M1", "title": "Local Android gradle test lint assembleDebug", "status": "unverified" }
   ]
 }

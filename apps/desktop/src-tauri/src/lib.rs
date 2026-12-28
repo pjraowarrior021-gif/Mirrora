@@ -16,6 +16,7 @@ pub mod error;
 pub mod files;
 pub mod link;
 pub mod mirror;
+pub mod remote;
 pub mod security;
 pub mod settings;
 pub mod state;
