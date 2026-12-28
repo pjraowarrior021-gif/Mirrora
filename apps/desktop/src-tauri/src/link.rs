@@ -1844,17 +1844,87 @@ async fn session_read_loop<R: AsyncRead + Unpin>(
                             rx_sess.cancel();
                         }
                     }
+                    LinkMessage::Notification {
+                        id,
+                        package_name,
+                        app_name,
+                        title,
+                        text,
+                        timestamp,
+                        redacted,
+                    } => {
+                        let now = now_ms();
+                        let dev = devices::get(&state, &sess.device_id).ok();
+                        let allowed = !state.privacy.lock().locked
+                            && dev
+                                .as_ref()
+                                .map(|d| {
+                                    d.trust == TrustState::Trusted
+                                        && d.has_permission(Permission::Notifications, now)
+                                })
+                                .unwrap_or(false);
+                        if !allowed {
+                            continue;
+                        }
+                        let safe_title: String = title.chars().take(120).collect();
+                        let safe_text: String = if redacted {
+                            String::new()
+                        } else {
+                            text.chars()
+                                .take(mirrora_net::MAX_NOTIFICATION_TEXT_BYTES)
+                                .collect()
+                        };
+                        let _ = app.emit(
+                            "notification-received",
+                            serde_json::json!({
+                                "deviceId": sess.device_id,
+                                "deviceName": sess.device_name,
+                                "id": id,
+                                "packageName": package_name,
+                                "appName": app_name,
+                                "title": safe_title,
+                                "text": safe_text,
+                                "timestamp": timestamp,
+                                "redacted": redacted,
+                            }),
+                        );
+                        // Never write notification contents to logs or audit detail.
+                        state.audit(
+                            &app,
+                            "notifications",
+                            "info",
+                            &sess.device_name,
+                            "Notification received",
+                            &format!(
+                                "From {} (redacted: {}).",
+                                app_name,
+                                if redacted { "yes" } else { "no" }
+                            ),
+                        );
+                    }
+                    LinkMessage::NotificationDismiss { id } => {
+                        let _ = app.emit(
+                            "notification-dismissed",
+                            serde_json::json!({
+                                "deviceId": sess.device_id,
+                                "id": id,
+                            }),
+                        );
+                    }
+                    LinkMessage::NotificationClearAll {} => {
+                        let _ = app.emit(
+                            "notifications-cleared",
+                            serde_json::json!({ "deviceId": sess.device_id }),
+                        );
+                    }
                     LinkMessage::FileAccept { .. }
                     | LinkMessage::FileReject { .. }
                     | LinkMessage::FileAck { .. }
                     | LinkMessage::FileComplete { .. }
-                    | LinkMessage::Notification { .. }
-                    | LinkMessage::NotificationDismiss { .. }
-                    | LinkMessage::NotificationClearAll {}
                     | LinkMessage::DeviceStatus { .. }
                     | LinkMessage::RingRequest { .. }
                     | LinkMessage::RemoteAck { .. } => {
-                        // Handlers wired in M5 and M7.
+                        // Handlers wired in M7.
                     }
                     LinkMessage::RemotePointer { .. }
                     | LinkMessage::RemoteKey { .. }
