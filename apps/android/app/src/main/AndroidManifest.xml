@@ -86,15 +86,10 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
 
-        <service
-            android:name=".MirroraNotificationListener"
-            android:exported="false"
-            android:label="MIRRORA Notification Mirror"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
+        <!-- MirroraNotificationListener (BIND_NOTIFICATION_LISTENER_SERVICE) is intentionally
+             omitted from sideloaded APK manifests because Google Play Protect Enhanced Fraud
+             Protection hard-blocks browser-sideloaded APKs declaring it. Re-enable for Play
+             Store / ADB-installed builds. -->
 
     </application>
 </manifest>
