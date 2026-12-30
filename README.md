@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/pjraowarrior021-gif/mirrora/releases">Releases</a> ·
+  <a href="https://github.com/pjraowarrior021-gif/Mirrora/releases">Releases</a> ·
   <a href="docs/site/">Installer Site</a> ·
   <a href="#what-is-inside">What's inside</a> ·
   <a href="#security-basics">Security</a> ·
@@ -74,8 +74,8 @@ docs/site/                 Self-contained installer website (HTML/CSS/JS)
 1. **Clone the repo**
 
    ```bash
-   git clone https://github.com/pjraowarrior021-gif/mirrora.git
-   cd mirrora
+   git clone https://github.com/pjraowarrior021-gif/Mirrora.git
+   cd Mirrora
    ```
 
 2. **Install dependencies, type-check, and build the frontend**
