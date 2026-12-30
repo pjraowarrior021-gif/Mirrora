@@ -1,41 +1,55 @@
-<div align="center">
+<p align="center">
+  <img src="docs/assets/hero-banner.jpg" alt="Mirrora — local-first device mirroring hub" width="100%" />
+</p>
 
-<img src="docs/assets/hero-banner.jpg" alt="MIRRORA: Local-First Device Ecosystem" width="100%" />
+<h1 align="center">Mirrora</h1>
 
-# MIRRORA
+<p align="center">
+  Mirror, control, and move files between your Android phone, tablet, TV, and Windows PC over your own Wi-Fi or USB — no cloud account needed.
+</p>
 
-**Your Devices. One Connected Ecosystem.** Local-first, TLS 1.3 secured desktop hub for mirroring, controlling, and transferring files across Android phones, tablets, TVs, and Windows PCs.
+<p align="center">
+  <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2.0-24C8D8?style=flat-square&logo=tauri&logoColor=white" />
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" />
+  <img alt="Rust" src="https://img.shields.io/badge/Rust-Workspace-111827?style=flat-square&logo=rust&logoColor=white" />
+  <a href="https://www.apache.org/licenses/LICENSE-2.0"><img alt="Apache-2.0 License" src="https://img.shields.io/badge/License-Apache_2.0-3B82F6?style=flat-square" /></a>
+</p>
 
-[![Tauri 2](https://img.shields.io/badge/Tauri-2.0-24C8D8?style=for-the-badge&logo=tauri&logoColor=white)](https://tauri.app/)
-[![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
-[![Rust](https://img.shields.io/badge/Rust-Workspace-000000?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue?style=for-the-badge)](https://www.apache.org/licenses/LICENSE-2.0)
-
-[Releases](https://github.com/pjraowarrior021-gif/mirrora/releases) · [Installer Site (`docs/site/`)](docs/site/) · [Workspaces](#workspaces) · [Security](#security) · [Development](#development)
-
-</div>
+<p align="center">
+  <a href="https://github.com/pjraowarrior021-gif/mirrora/releases">Releases</a> ·
+  <a href="docs/site/">Installer Site</a> ·
+  <a href="#what-is-inside">What's inside</a> ·
+  <a href="#security-basics">Security</a> ·
+  <a href="#getting-started">Setup</a>
+</p>
 
 ---
 
-## Workspaces
+## Why I built this
 
-14 local-first studios inside one Tauri 2 desktop shell. No cloud account required.
+Most phone-mirroring tools want an account, route things through someone else's server, or split simple tasks across three different apps. Mirrora puts everything inside one local desktop app built with Tauri 2, React 19, and Rust — leaning on `scrcpy` and `adb` under the hood.
 
-| Area | Included Workspaces |
+## What's inside
+
+Everything lives in one shell with 14 focused pages:
+
+| Area | Pages included |
 | :--- | :--- |
-| **Core & Devices** | **Overview** (health, live activity), **Devices** (identities, permissions), **Connectivity** (USB/Wi-Fi ADB, MIRRORA Link) |
-| **Mirroring & Media** | **Mirror Studio** (`scrcpy`), **Multi-Screen Studio**, **TV Studio** (Android/Google TV remote), **Audio Studio** (Android 11+), **Recording Studio** (MP4/MKV) |
-| **Data & Sharing** | **File Hub** (two-way ADB, SHA-256 queue, encrypted Vault), **Universal Clipboard** (opt-in over Link) |
-| **Power & Safety** | **Automation Studio** (trigger-condition-action JSON workflows), **Developer Console** (Logcat, APK install), **Security Center** (Privacy Lock, audit log), **Settings** |
+| **Core & devices** | **Overview** (health & live activity), **Devices** (saved devices & permissions), **Connectivity** (USB/Wi-Fi ADB & Mirrora Link) |
+| **Screen & audio** | **Mirror Studio** (`scrcpy`), **Multi-Screen Studio**, **TV Studio** (Android/Google TV remote), **Audio Studio** (Android 11+), **Recording Studio** (MP4/MKV) |
+| **Files & clipboard** | **File Hub** (two-way ADB transfers, SHA-256 queue, encrypted Vault), **Universal Clipboard** (opt-in over Mirrora Link) |
+| **Power tools** | **Automation Studio** (JSON trigger-condition-action workflows), **Developer Console** (Logcat & APK install), **Security Center** (Privacy Lock & audit log), **Settings** |
 
-## Security
+## Security basics
 
-- **LAN-only & opt-in:** MIRRORA Link binds only after explicit opt-in with no UPnP forwarding. Loopback, RFC1918, link-local, and `.local` guards run before handshake.
-- **TLS 1.3 mutual auth:** 0-RTT disabled, SHA-256 certificate pinning, single-use pairing codes with constant-time checks, and 5-attempt lockout.
-- **Encrypted Vault & Privacy Lock:** Chunked AES-256-GCM with per-chunk nonces and Argon2id lock (4 to 64 char PIN/passphrase) that kills mirrors, transfers, and clipboard sync.
-- **Strict shell CSP:** `default-src 'self'; script-src 'self'` with minimal Tauri capabilities.
+Nothing leaves your local network unless you ask for it:
 
-## Architecture
+- **LAN-only & opt-in:** Mirrora Link stays off until you enable it, with no UPnP port forwarding. Only loopback, RFC1918, link-local, and `.local` addresses are allowed before a handshake happens.
+- **Mutual TLS 1.3:** 0-RTT is off, certificates are pinned with SHA-256, pairing codes are single-use with constant-time checks, and there is a 5-attempt lockout.
+- **Encrypted Vault & Privacy Lock:** Files stored in the Vault use chunked AES-256-GCM with per-chunk nonces. Privacy Lock (Argon2id, 4–64 char PIN/passphrase) immediately cuts off active mirrors, transfers, and clipboard sync.
+- **Locked-down webview:** Strict CSP (`default-src 'self'; script-src 'self'`) with minimal Tauri permissions.
+
+## Folder layout
 
 ```text
 apps/desktop/              React 19 + TypeScript + Tailwind UI (14 pages) & Tauri 2 shell
@@ -47,20 +61,45 @@ crates/mirrora-automation/ Trigger-condition-action workflow engine
 docs/site/                 Self-contained installer website (HTML/CSS/JS)
 ```
 
-## Development
+## Getting started
 
-Requires **Node.js 20+**, **Rust**, and `adb` / `scrcpy` on `PATH` for Android features.
+### What you'll need
 
-```bash
-# Frontend
-cd apps/desktop && npm install && npm run typecheck && npm run build
+- **Node.js 20+**
+- **Rust** (`rustup` stable toolchain)
+- **`adb` and `scrcpy`** on your `PATH` (needed for Android device features)
 
-# Rust workspace tests
-cargo test --workspace --exclude mirrora-desktop
-```
+### Run locally
 
-> **Windows note:** If your path has spaces and uses GNU `windres`, set `$env:CARGO_TARGET_DIR = "C:\mirrora-target"` before running `cargo check -p mirrora-desktop` or `cargo test -p mirrora-desktop --lib`.
+1. **Clone the repo**
+
+   ```bash
+   git clone https://github.com/pjraowarrior021-gif/mirrora.git
+   cd mirrora
+   ```
+
+2. **Install dependencies, type-check, and build the frontend**
+
+   ```bash
+   cd apps/desktop
+   npm install
+   npm run typecheck
+   npm run build
+   ```
+
+3. **Run the Rust workspace tests** (from the repo root)
+
+   ```bash
+   cargo test --workspace --exclude mirrora-desktop
+   ```
+
+> **Windows tip:** If your user folder path contains spaces and you're using GNU `windres`, set this before building the desktop crate:
+>
+> ```powershell
+> $env:CARGO_TARGET_DIR = "C:\mirrora-target"
+> cargo check -p mirrora-desktop
+> ```
 
 ## License
 
-[Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0). Built on upstream [scrcpy](https://github.com/Genymobile/scrcpy) and Android Debug Bridge (`adb`).
+Licensed under [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0). Powered by [scrcpy](https://github.com/Genymobile/scrcpy) and Android Debug Bridge (`adb`).
