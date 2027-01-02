@@ -169,11 +169,11 @@ object LinkErrorClassifier {
                     "Join the exact same Wi-Fi network (avoid Guest Wi-Fi / AP isolation), then scan or rediscover the PC.",
                 )
             }
+            val hostLabel = targetHost ?: "PC"
+            val endpoint = if (hostLabel.contains(":")) hostLabel else "$hostLabel:$targetPort"
             return FriendlyError(
                 Kind.FIREWALL_BLOCKED,
                 "Cannot reach PC (firewall or asleep)",
-                val hostLabel = targetHost ?: "PC"
-                val endpoint = if (hostLabel.contains(":")) hostLabel else "$hostLabel:$targetPort"
                 "No reply from $endpoint.",
                 "1) Confirm Link listener is started on Windows. 2) Allow TCP $targetPort & UDP ${LinkProtocol.DISCOVERY_PORT} in Windows Firewall (Private network). 3) Check that the PC is awake.",
             )
