@@ -867,7 +867,9 @@ async fn accept_loop(
                 let identity = identity.clone();
                 tauri::async_runtime::spawn(async move {
                     let _permit = permit;
-                    if let Err(e) = handle_incoming(app.clone(), state.clone(), tcp, addr, identity).await {
+                    if let Err(e) =
+                        handle_incoming(app.clone(), state.clone(), tcp, addr, identity).await
+                    {
                         tracing::warn!("incoming Link connection from {addr} ended: {e}");
                         state.audit(
                             &app,
