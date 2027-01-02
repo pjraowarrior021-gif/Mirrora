@@ -35,6 +35,7 @@ object MirroraLinkClient {
 
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 15_000
+    const val MANUAL_PAIR_READ_TIMEOUT_MS = 70_000
     private const val SESSION_READ_TIMEOUT_MS = 60_000
 
     /**

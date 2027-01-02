@@ -76,6 +76,9 @@ class LinkErrorClassifierTest {
             LinkErrorClassifier.Kind.DISCONNECTED,
             LinkErrorClassifier.classify("Connection lost: EOF").kind,
         )
+        val sysErr = LinkErrorClassifier.classify("Pairing failed: Read error: ssl=0xb400: I/O error during system call, Success")
+        assertEquals(LinkErrorClassifier.Kind.DISCONNECTED, sysErr.kind)
+        assertTrue(sysErr.title.contains("TLS 1.3"))
         assertFalse(LinkErrorClassifier.classify("something random").asSingleLine().isBlank())
     }
 }

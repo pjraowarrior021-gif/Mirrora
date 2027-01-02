@@ -86,14 +86,27 @@ object LinkErrorClassifier {
             lower.contains("no pairing window") ||
             lower.contains("qr pairing token is invalid") ||
             lower.contains("expired") ||
-            lower.contains("unexpected pairing token") ||
-            lower.contains("i/o error during system call")
+            lower.contains("unexpected pairing token")
         ) {
             return FriendlyError(
                 Kind.EXPIRED_QR,
                 "Pairing window closed or expired",
-                "The PC closed the TLS connection before pairing completed (most often because the 2-minute pairing window wasn't open or had expired).",
-                "Open Windows MIRRORA → Connectivity → MIRRORA Link → click 'Create pairing window' (or 'New code'), then scan the fresh QR immediately.",
+                "The PC's single-use pairing window was not open or had already expired.",
+                "Open Windows MIRRORA -> Connectivity -> MIRRORA Link -> click 'Create pairing window' (or 'New code'), then scan the fresh QR immediately.",
+            )
+        }
+
+        if (
+            lower.contains("incompatible_digest") ||
+            lower.contains("ecdsamethoddosign") ||
+            lower.contains("keystore operation failed") ||
+            lower.contains("i/o error during system call")
+        ) {
+            return FriendlyError(
+                Kind.DISCONNECTED,
+                "TLS 1.3 handshake interrupted",
+                m,
+                "Make sure both apps are updated, the pairing window is open on Windows, and if this repeats rotate this phone's identity in Security.",
             )
         }
 

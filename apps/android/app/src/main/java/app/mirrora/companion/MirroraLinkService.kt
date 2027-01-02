@@ -443,6 +443,14 @@ object MirroraLinkRuntime {
             uiListener?.onClipboardAck(ok, error)
         }
 
+        override fun onRingRequested(action: String) {
+            uiListener?.onRingRequested(action)
+        }
+
+        override fun onPanicLock(reason: String) {
+            uiListener?.onPanicLock(reason)
+        }
+
         override fun onError(message: String) {
             val st = store
             if (!manuallyDisconnected && st?.isPrivacyLocked != true && st?.autoReconnectEnabled == true) {

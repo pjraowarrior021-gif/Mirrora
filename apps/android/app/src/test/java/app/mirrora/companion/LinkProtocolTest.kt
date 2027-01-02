@@ -319,4 +319,21 @@ class LinkProtocolTest {
             ),
         )
     }
+
+    @Test
+    fun validateHostStripsPortAndRejectsBadInput() {
+        assertEquals("192.168.0.107", LinkProtocol.validateHost("192.168.0.107"))
+        assertEquals("192.168.0.107", LinkProtocol.validateHost(" 192.168.0.107:45823 "))
+        assertEquals("studio-pc.local", LinkProtocol.validateHost("studio-pc.local:45823"))
+        assertEquals("fe80::1", LinkProtocol.validateHost("[fe80::1]"))
+        for (bad in listOf("", "192.168.0.107/path", "bad host")) {
+            var threw = false
+            try {
+                LinkProtocol.validateHost(bad)
+            } catch (_: IllegalArgumentException) {
+                threw = true
+            }
+            assertTrue("Expected rejection for host '$bad'", threw)
+        }
+    }
 }

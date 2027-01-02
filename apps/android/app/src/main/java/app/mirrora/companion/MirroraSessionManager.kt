@@ -90,11 +90,28 @@ class MirroraSessionManager(
         disconnectInternal(sendFrame = false, reason = "Starting new pairing.")
         ioExecutor.execute {
             try {
-                listener.onStatusMessage("Connecting to $host:$port over mutual TLS 1.3...")
-                val sslSocket = if (expectedServerFingerprint != null) {
-                    MirroraLinkClient.connectPinnedTls13(host, port, expectedServerFingerprint, keyManagers)
+                val cleanHost = LinkProtocol.validateHost(host)
+                val readTimeout = if (token == null) {
+                    MirroraLinkClient.MANUAL_PAIR_READ_TIMEOUT_MS
                 } else {
-                    MirroraLinkClient.connectPairingTls13(host, port, keyManagers)
+                    15_000
+                }
+                listener.onStatusMessage("Connecting to $cleanHost:$port over mutual TLS 1.3...")
+                val sslSocket = if (expectedServerFingerprint != null) {
+                    MirroraLinkClient.connectPinnedTls13(
+                        cleanHost,
+                        port,
+                        expectedServerFingerprint,
+                        keyManagers,
+                        readTimeoutMs = readTimeout,
+                    )
+                } else {
+                    MirroraLinkClient.connectPairingTls13(
+                        cleanHost,
+                        port,
+                        keyManagers,
+                        readTimeoutMs = readTimeout,
+                    )
                 }
 
                 val peerFp = MirroraLinkClient.peerFingerprintHex(sslSocket)
@@ -119,6 +136,9 @@ class MirroraSessionManager(
                     expectedServerFingerprint = expectedServerFingerprint,
                 )
                 LinkProtocol.writeFrame(out, req)
+                if (token == null) {
+                    listener.onStatusMessage("Waiting for approval on PC (verify the fingerprint shown on Windows)...")
+                }
 
                 val replyJson = LinkProtocol.readFrame(input)
                 val reply = LinkProtocol.parseIncomingMessage(replyJson)
@@ -159,7 +179,7 @@ class MirroraSessionManager(
                     peerName = LinkProtocol.validatePeerText(reply.name, 64) ?: "MIRRORA PC",
                     peerPlatform = LinkProtocol.validatePeerText(reply.platform, 32) ?: "windows",
                     peerFingerprint = peerFp,
-                    host = host,
+                    host = cleanHost,
                     port = port,
                     connectedAtMs = System.currentTimeMillis(),
                 )
@@ -400,10 +420,14 @@ class MirroraSessionManager(
                     }
                 }
             }
-        } else {
-            try {
-                sock?.close()
-            } catch (_: Exception) {
+        } else if (sock != null) {
+            // Never close a Conscrypt SSLSocket on the main thread while the reader thread
+            // may hold the SSLInputStream monitor lock.
+            writeExecutor.execute {
+                try {
+                    sock.close()
+                } catch (_: Exception) {
+                }
             }
         }
     }

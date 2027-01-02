@@ -255,7 +255,15 @@ object LinkProtocol {
     }
 
     fun validateHost(raw: String): String {
-        val host = raw.trim().removePrefix("[").removeSuffix("]")
+        var host = raw.trim()
+        // If someone pastes "192.168.1.10:45823" into the host field, strip the trailing port.
+        if (!host.startsWith("[") && host.count { it == ':' } == 1) {
+            val possiblePort = host.substringAfter(':').toIntOrNull()
+            if (possiblePort != null && possiblePort in 1..65535) {
+                host = host.substringBefore(':')
+            }
+        }
+        host = host.removePrefix("[").removeSuffix("]")
         if (host.isEmpty() || host.length > 253 || host.any { it.isISOControl() || it.isWhitespace() || it == '/' || it == '\\' }) {
             throw IllegalArgumentException("Enter a valid local IP address or .local host name.")
         }

@@ -58,7 +58,7 @@ class MirroraLinkServer(
                 ctx.init(keyManagers, arrayOf<TrustManager>(tm), SecureRandom())
                 val ss = ctx.serverSocketFactory.createServerSocket() as SSLServerSocket
                 ss.enabledProtocols = arrayOf("TLSv1.3")
-                ss.wantClientAuth = true
+                ss.needClientAuth = true
                 ss.reuseAddress = true
                 ss.bind(InetSocketAddress(port))
                 serverSocket = ss
@@ -115,6 +115,22 @@ class MirroraLinkServer(
                                 put("type", "pair_response")
                                 put("ok", false)
                                 put("error", "Too many pairing requests. Wait a moment and try again.")
+                            },
+                        )
+                        return
+                    }
+                    val expectedFp = first.expectedServerFingerprint
+                    if (expectedFp != null && !LinkProtocol.constantTimeEquals(
+                            expectedFp.lowercase(Locale.US).toByteArray(Charsets.US_ASCII),
+                            localFingerprintHex.lowercase(Locale.US).toByteArray(Charsets.US_ASCII),
+                        )
+                    ) {
+                        LinkProtocol.writeFrame(
+                            output,
+                            JSONObject().apply {
+                                put("type", "pair_response")
+                                put("ok", false)
+                                put("error", "Server certificate does not match pairing payload.")
                             },
                         )
                         return

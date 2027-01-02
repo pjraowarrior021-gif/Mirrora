@@ -650,7 +650,7 @@ function LinkPanel() {
   const [qr, setQr] = React.useState<string | null>(null);
   const [joinUri, setJoinUri] = React.useState("");
   const [joinHost, setJoinHost] = React.useState("");
-  const [joinPort, setJoinPort] = React.useState("7337");
+  const [joinPort, setJoinPort] = React.useState("45823");
   const [joinCode, setJoinCode] = React.useState("");
   const [joinFp, setJoinFp] = React.useState("");
   const [joinBusy, setJoinBusy] = React.useState(false);
@@ -815,7 +815,7 @@ function LinkPanel() {
   const usePeer = (p: DiscoveredPeer) => {
     setJoinUri("");
     setJoinHost(p.address);
-    setJoinPort(String(p.port || 7337));
+    setJoinPort(String(p.port || 45823));
     setJoinFp(p.fingerprint);
     pushToast({ kind: "info", title: "Peer details filled in", message: "Ask the other device for its 6-digit pairing code, then pair." });
   };

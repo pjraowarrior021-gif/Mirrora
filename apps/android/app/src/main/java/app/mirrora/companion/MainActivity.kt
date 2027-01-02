@@ -194,6 +194,14 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
 
         identity = MirroraKeyStore.getOrCreateIdentity()
         localDeviceId = store.getOrCreateDeviceId()
+        if (identity.autoUpgraded) {
+            store.logAudit(
+                "security",
+                "warning",
+                "Identity upgraded for TLS 1.3",
+                "Regenerated device key with DIGEST_NONE so Android Keystore supports TLS 1.3 mutual auth (${LinkProtocol.shortFingerprint(identity.fingerprintHex)}).",
+            )
+        }
 
         MirroraLinkRuntime.init(this, store, identity)
         sessionManager = MirroraLinkRuntime.sessionManager!!
@@ -570,9 +578,13 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
         qrScannerLauncher.launch(Intent(this, QrScanActivity::class.java))
     }
 
+    private var notifPrompted = false
+
     private fun maybeRequestNotificationPermission() {
+        if (notifPrompted) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                notifPrompted = true
                 notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
@@ -821,8 +833,22 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
             .setTitle(prefill?.let { "Pair with ${it.name}" } ?: "Manual 6-digit pairing")
             .setView(container)
             .setPositiveButton("Pair") { _, _ ->
-                val host = hostInput.text.toString().trim()
-                val port = portInput.text.toString().toIntOrNull() ?: LinkProtocol.LINK_PORT
+                val rawHost = hostInput.text.toString().trim()
+                val rawPort = portInput.text.toString().trim()
+                val parsedPortFromHost = if (!rawHost.startsWith("[") && rawHost.count { it == ':' } == 1) {
+                    rawHost.substringAfter(':').toIntOrNull()?.takeIf { it in 1..65535 }
+                } else {
+                    null
+                }
+                val host = try {
+                    LinkProtocol.validateHost(rawHost)
+                } catch (e: Exception) {
+                    showLinkError(e.message ?: "Enter a valid local IP address.", rawHost, LinkProtocol.LINK_PORT)
+                    return@setPositiveButton
+                }
+                val port = rawPort.toIntOrNull()?.takeIf { it in 1..65535 }
+                    ?: parsedPortFromHost
+                    ?: LinkProtocol.LINK_PORT
                 val code = codeInput.text.toString().trim()
                 val fpRaw = fpInput.text.toString().trim()
                 if (code.length != 6 || !code.all { it in '0'..'9' }) {
@@ -1630,7 +1656,12 @@ class MainActivity : AppCompatActivity(), MirroraSessionManager.Listener {
 
     override fun onConnected(session: MirroraSessionManager.SessionInfo) {
         // Report real battery telemetry to PC over the encrypted TLS 1.3 channel.
-        sessionManager.sendRawFrame(DeviceExtras.batteryStatusFrame(this, "0.5.0"))
+        val appVer = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "0.5.2"
+        } catch (_: Exception) {
+            "0.5.2"
+        }
+        sessionManager.sendRawFrame(DeviceExtras.batteryStatusFrame(this, appVer))
         runOnUiThread {
             clearLinkError()
             linkStatusText.text = "Connected to ${session.peerName} over pinned mutual TLS 1.3."

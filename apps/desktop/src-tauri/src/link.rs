@@ -612,6 +612,7 @@ pub async fn link_pair(
             }
         }
 
+        let has_token = token.is_some();
         let mdns_name = state.settings.read().device_name.clone();
         let pair_req = LinkMessage::PairRequest {
             code,
@@ -625,7 +626,12 @@ pub async fn link_pair(
         write_frame(&mut stream, &pair_req)
             .await
             .map_err(|e| coded("link_error", e.to_string()))?;
-        let response = tokio::time::timeout(Duration::from_secs(15), read_frame(&mut stream))
+        let pair_timeout = if has_token {
+            Duration::from_secs(15)
+        } else {
+            Duration::from_secs(70)
+        };
+        let response = tokio::time::timeout(pair_timeout, read_frame(&mut stream))
             .await
             .map_err(|_| {
                 coded(
@@ -871,6 +877,20 @@ async fn accept_loop(
                         handle_incoming(app.clone(), state.clone(), tcp, addr, identity).await
                     {
                         tracing::warn!("incoming Link connection from {addr} ended: {e}");
+                        let log_dir = state.data_dir.join("logs");
+                        let _ = std::fs::create_dir_all(&log_dir);
+                        let log_path = log_dir.join("link-errors.log");
+                        let truncate = std::fs::metadata(&log_path)
+                            .map(|m| m.len() >= 256 * 1024)
+                            .unwrap_or(false);
+                        let line = format!("{} | {addr} | {}\n", now_ms(), e.message);
+                        let _ = std::fs::OpenOptions::new()
+                            .create(true)
+                            .write(true)
+                            .append(!truncate)
+                            .truncate(truncate)
+                            .open(log_path)
+                            .and_then(|mut f| std::io::Write::write_all(&mut f, line.as_bytes()));
                         state.audit(
                             &app,
                             "link",

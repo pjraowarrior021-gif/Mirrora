@@ -8,6 +8,7 @@ import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.Principal
 import java.security.PrivateKey
+import java.security.Signature
 import java.security.cert.X509Certificate
 import java.security.spec.ECGenParameterSpec
 import java.util.Calendar
@@ -36,30 +37,53 @@ object MirroraKeyStore {
         val certificate: X509Certificate,
         val fingerprintHex: String,
         val keyManagers: Array<KeyManager>,
+        val autoUpgraded: Boolean = false,
     )
 
     @Synchronized
     fun getOrCreateIdentity(): DeviceIdentityHandle {
         val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        var autoUpgraded = false
         if (!ks.containsAlias(IDENTITY_ALIAS)) {
             generateIdentityKeyPair()
             ks.load(null)
         }
-        val cert = ks.getCertificate(IDENTITY_ALIAS) as? X509Certificate
-            ?: run {
+        var cert = ks.getCertificate(IDENTITY_ALIAS) as? X509Certificate
+        var privateKey = ks.getKey(IDENTITY_ALIAS, null) as? PrivateKey
+        // Existing v1 keys created without KeyProperties.DIGEST_NONE fail TLS 1.3
+        // CertificateVerify signing in Conscrypt (CryptoUpcalls -> NONEwithECDSA ->
+        // Keystore Error::Km(INCOMPATIBLE_DIGEST)). Auto-upgrade once transparently.
+        if (cert == null || privateKey == null || !supportsRawEcdsaSign(privateKey)) {
+            if (ks.containsAlias(IDENTITY_ALIAS)) {
                 ks.deleteEntry(IDENTITY_ALIAS)
-                generateIdentityKeyPair()
-                ks.load(null)
-                ks.getCertificate(IDENTITY_ALIAS) as X509Certificate
+                autoUpgraded = true
             }
-        val privateKey = ks.getKey(IDENTITY_ALIAS, null) as PrivateKey
+            generateIdentityKeyPair()
+            ks.load(null)
+            cert = ks.getCertificate(IDENTITY_ALIAS) as X509Certificate
+            privateKey = ks.getKey(IDENTITY_ALIAS, null) as PrivateKey
+        }
         val chain = arrayOf(cert)
         val km = SingleIdentityKeyManager(IDENTITY_ALIAS, privateKey, chain)
         return DeviceIdentityHandle(
             certificate = cert,
             fingerprintHex = LinkProtocol.sha256Hex(cert.encoded),
             keyManagers = arrayOf(km),
+            autoUpgraded = autoUpgraded,
         )
+    }
+
+    private fun supportsRawEcdsaSign(privateKey: PrivateKey): Boolean {
+        return try {
+            val sig = Signature.getInstance("NONEwithECDSA")
+            sig.initSign(privateKey)
+            // Probe with a dummy 32-byte digest because some KeyMint backends validate
+            // digest authorization lazily on update/sign.
+            sig.update(ByteArray(32))
+            sig.sign().isNotEmpty()
+        } catch (_: Exception) {
+            false
+        }
     }
 
     @Synchronized
@@ -111,7 +135,14 @@ object MirroraKeyStore {
             KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY,
         )
             .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
-            .setDigests(KeyProperties.DIGEST_SHA256)
+            // DIGEST_NONE is required for Android Keystore EC keys used in Conscrypt/BoringSSL
+            // TLS 1.3 CertificateVerify signing (CryptoUpcalls invokes NONEwithECDSA with the
+            // pre-computed transcript digest).
+            .setDigests(
+                KeyProperties.DIGEST_NONE,
+                KeyProperties.DIGEST_SHA256,
+                KeyProperties.DIGEST_SHA384,
+            )
             .setCertificateSubject(X500Principal("CN=mirrora-link"))
             .setCertificateSerialNumber(BigInteger.valueOf(System.currentTimeMillis().coerceAtLeast(1L)))
             .setCertificateNotBefore(start.time)
@@ -129,9 +160,9 @@ object MirroraKeyStore {
         override fun getClientAliases(keyType: String?, issuers: Array<out Principal>?): Array<String> = arrayOf(alias)
         override fun chooseClientAlias(keyType: Array<out String>?, issuers: Array<out Principal>?, socket: Socket?): String = alias
         override fun chooseEngineClientAlias(keyType: Array<out String>?, issuers: Array<out Principal>?, engine: SSLEngine?): String = alias
-        override fun getServerAliases(keyType: String?, issuers: Array<out Principal>?): Array<String>? = null
-        override fun chooseServerAlias(keyType: String?, issuers: Array<out Principal>?, socket: Socket?): String? = null
-        override fun chooseEngineServerAlias(keyType: String?, issuers: Array<out Principal>?, engine: SSLEngine?): String? = null
+        override fun getServerAliases(keyType: String?, issuers: Array<out Principal>?): Array<String> = arrayOf(alias)
+        override fun chooseServerAlias(keyType: String?, issuers: Array<out Principal>?, socket: Socket?): String = alias
+        override fun chooseEngineServerAlias(keyType: String?, issuers: Array<out Principal>?, engine: SSLEngine?): String = alias
         override fun getCertificateChain(requestedAlias: String?): Array<X509Certificate>? =
             if (requestedAlias == alias) chain else null
         override fun getPrivateKey(requestedAlias: String?): PrivateKey? =
